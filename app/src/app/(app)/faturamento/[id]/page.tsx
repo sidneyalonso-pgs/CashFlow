@@ -171,12 +171,19 @@ function MensalidadeDoc({ inv, client, subcontas }: { inv: any; client: any; sub
 
 // ── Layout: TRANSAÇÃO (Sky Innovation tipo — Demonstrativo de Repasse) ────────
 
+// faturamento apurado da conta (mesma regra da coluna "Apurado" do demonstrativo)
+function apuradoConta(s: any): number {
+  return s.feeIn != null || s.feeOut != null
+    ? Number(s.feeIn ?? 0) + Number(s.feeOut ?? 0)
+    : Number(s.qtdIn ?? s.tIn ?? 0) * Number(s.valIn ?? 0) + Number(s.qtdOut ?? s.tOut ?? 0) * Number(s.valOut ?? 0);
+}
+
 function TransacaoDoc({ inv, client, subcontas: rawSubcontas }: { inv: any; client: any; subcontas: any[] }) {
   const subcontas = rawSubcontas.filter((s: any) =>
     Number(s.qtdIn ?? s.tIn ?? 0) > 0 || Number(s.qtdOut ?? s.tOut ?? 0) > 0 ||
     Number(s.volIn ?? 0) > 0 || Number(s.volOut ?? 0) > 0 ||
     Number(s.feeIn ?? 0) > 0 || Number(s.feeOut ?? 0) > 0
-  );
+  ).sort((a: any, b: any) => (Number(b.repasse ?? 0) - Number(a.repasse ?? 0)) || (apuradoConta(b) - apuradoConta(a))); // do maior para o menor repasse (empate: maior apurado)
   const totalApurado = subcontas.reduce((s: number, r: any) => {
     const fee = (r.feeIn != null || r.feeOut != null)
       ? Number(r.feeIn ?? 0) + Number(r.feeOut ?? 0)

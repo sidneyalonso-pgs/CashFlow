@@ -87,6 +87,8 @@ export function EmitirFaturaForm({
   const [fpFeeManual, setFpFee] = useState(0);
   const [fpRows, setFpRows] = useState<Record<string, { fee: number; qtd: number }>>({});
   const [fpPerc, setFpPerc] = useState<number | null>(null);
+  // % de repasse próprio de uma conta (sobrepõe o % do cliente); vazio = usa o cadastro da conta ou o % geral
+  const [fpPercConta, setFpPercConta] = useState<Record<string, number | null>>({});
   const [fpQtdManual, setFpQtd] = useState(0);
   // Combo de contas (EVNO): master + subcontas + PIX/TED
   const [cSubPj, setCSubPj] = useState(0);
@@ -114,7 +116,12 @@ export function EmitirFaturaForm({
   const fpCustoTx = Number((client?.faixas_mens as any)?.custo_tx ?? 0);
   const fpCusto = Math.round(fpQtd * fpCustoTx * 100) / 100;
   const fpBase = Math.round((fpFee - fpCusto) * 100) / 100;
-  const fpRepasse = Math.round(fpBase * fpPercEfetivo) / 100;
+  const percCadastroContas = ((client?.faixas_mens as any)?.perc_contas ?? {}) as Record<string, number>;
+  const percDaConta = (id: string) => fpPercConta[id] ?? percCadastroContas[id] ?? fpPercEfetivo;
+  // com contas: cada uma divide (fee − custo da conta) pelo seu próprio %
+  const fpRepasse = fpPorConta
+    ? Math.round(fpContas.reduce((s, c) => s + (((fpRows[c.id]?.fee ?? 0) - (fpRows[c.id]?.qtd ?? 0) * fpCustoTx) * percDaConta(c.id)) / 100, 0) * 100) / 100
+    : Math.round(fpBase * fpPercEfetivo) / 100;
   const cfg = (isCombo && client?.faixas_mens && !Array.isArray(client.faixas_mens) ? client.faixas_mens : {}) as any;
   const round2 = (n: number) => Math.round(n * 100) / 100;
   const comboItens = isCombo ? [
@@ -276,7 +283,7 @@ export function EmitirFaturaForm({
         total_repasse: totalRepasse, total,
         obs: obs || undefined, data_vencimento: venc || undefined, data_repasse: dataRepasse || undefined,
         subcontas_detalhe: isFeePerc ? { fee_perc: { fee: fpFee, perc: fpPercEfetivo, repasse: fpRepasse, ...(fpCustoTx > 0 ? { qtd: fpQtd, custo_tx: fpCustoTx, custo: fpCusto, base: fpBase } : {}),
-          ...(fpPorConta ? { contas: fpContas.filter(c => (fpRows[c.id]?.fee ?? 0) > 0 || (fpRows[c.id]?.qtd ?? 0) > 0).map(c => ({ id: c.id, razao: c.razao, num_conta: c.num_conta, fee: fpRows[c.id]?.fee ?? 0, qtd: fpRows[c.id]?.qtd ?? 0 })) } : {}) } } : comboDetalhe ?? betsDetalhe ?? subcontasDetalhe,
+          ...(fpPorConta ? { contas: fpContas.filter(c => (fpRows[c.id]?.fee ?? 0) > 0 || (fpRows[c.id]?.qtd ?? 0) > 0).map(c => ({ id: c.id, razao: c.razao, num_conta: c.num_conta, fee: fpRows[c.id]?.fee ?? 0, qtd: fpRows[c.id]?.qtd ?? 0, ...(percDaConta(c.id) !== fpPercEfetivo ? { perc: percDaConta(c.id) } : {}) })) } : {}) } } : comboDetalhe ?? betsDetalhe ?? subcontasDetalhe,
       });
       if (res.error) { setError(res.error); return; }
       setSuccess("Demonstrativo emitido! Receita e pagamento criados automaticamente.");
@@ -601,6 +608,7 @@ export function EmitirFaturaForm({
                         <th className="text-left px-3 py-2 font-semibold">Conta</th>
                         <th className="text-right px-2 py-2 font-semibold w-36">Fee (R$)</th>
                         {fpCustoTx > 0 && <th className="text-right px-2 py-2 font-semibold w-36">Qtd. transações</th>}
+                        <th className="text-right px-2 py-2 font-semibold w-28">% repasse</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -609,6 +617,7 @@ export function EmitirFaturaForm({
                           <td className="px-3 py-1.5"><span className="font-medium text-ps-ink">{c.razao}</span> <span className="text-ps-muted">· {c.num_conta}</span></td>
                           <td className="px-2 py-1.5"><input type="number" min="0" step="any" value={fpRows[c.id]?.fee ?? 0} onChange={e => setFpRows(r => ({ ...r, [c.id]: { fee: Number(e.target.value), qtd: r[c.id]?.qtd ?? 0 } }))} className={inputCls + " text-right"} /></td>
                           {fpCustoTx > 0 && <td className="px-2 py-1.5"><input type="number" min="0" step="1" value={fpRows[c.id]?.qtd ?? 0} onChange={e => setFpRows(r => ({ ...r, [c.id]: { fee: r[c.id]?.fee ?? 0, qtd: Number(e.target.value) } }))} className={inputCls + " text-right"} /></td>}
+                          <td className="px-2 py-1.5"><input type="number" min="0" max="100" step="any" value={percDaConta(c.id)} onChange={e => setFpPercConta(p => ({ ...p, [c.id]: e.target.value === "" ? null : Number(e.target.value) }))} className={inputCls + " text-right"} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -617,6 +626,7 @@ export function EmitirFaturaForm({
                         <td className="px-3 py-2">Total</td>
                         <td className="px-2 py-2 text-right tabular-nums">{fmt(fpFee)}</td>
                         {fpCustoTx > 0 && <td className="px-2 py-2 text-right tabular-nums">{fpQtd.toLocaleString("pt-BR")}</td>}
+                        <td />
                       </tr>
                     </tfoot>
                   </table>

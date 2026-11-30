@@ -6,6 +6,7 @@ import {
   updateBillingClient,
   deleteBillingClient,
   createSubconta,
+  setPercRepasseConta,
   updateSubconta,
   deleteSubconta,
 } from "../actions";
@@ -85,7 +86,7 @@ function MerchantForm({ initial, onSaved, onCancel }: {
       modelo, in_tipo: inTipo, in_val: parseFloat(g("in_val") || "0"),
       out_tipo: outTipo, out_val: parseFloat(g("out_val") || "0"),
       rep_in: parseFloat(g("rep_in") || "0"), rep_out: parseFloat(g("rep_out") || "0"),
-      faixas_mens: isMens ? faixas : isCombo ? combo : isFeePerc ? { perc_repasse: feePerc, ...(feeCusto > 0 ? { custo_tx: feeCusto } : {}) } : undefined,
+      faixas_mens: isMens ? faixas : isCombo ? combo : isFeePerc ? { perc_repasse: feePerc, ...(feeCusto > 0 ? { custo_tx: feeCusto } : {}), ...((initial?.faixas_mens as any)?.perc_contas ? { perc_contas: (initial!.faixas_mens as any).perc_contas } : {}) } : undefined,
       // vazio = null: a base de tarifas assume o próprio merchant como introducer e infere a frequência
       introducer_nome: g("introducer_nome") || undefined, introducer_cnpj: g("introducer_cnpj") || undefined,
       frequencia: g("frequencia") || undefined,
@@ -295,8 +296,9 @@ function MerchantForm({ initial, onSaved, onCancel }: {
 
 // ── Formulário de subconta ────────────────────────────────────────────────────
 
-function SubcontaForm({ clientId, initial, onSaved, onCancel }: {
+function SubcontaForm({ clientId, initial, percRepasse, mostraPerc, onSaved, onCancel }: {
   clientId: string; initial?: Subconta;
+  mostraPerc?: boolean; percRepasse?: number | null;
   onSaved: () => void; onCancel: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -308,6 +310,9 @@ function SubcontaForm({ clientId, initial, onSaved, onCancel }: {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const g = (k: string) => fd.get(k) as string;
+    const percTxt = (g("perc_repasse") ?? "").toString().replace(",", ".").trim();
+    const percConta = percTxt === "" ? null : Number(percTxt);
+    if (percConta !== null && (!Number.isFinite(percConta) || percConta < 0 || percConta > 100)) { setError("O % de repasse deve estar entre 0 e 100."); return; }
     const payload = {
       client_id: clientId,
       razao: g("razao"), cnpj: g("cnpj"), num_conta: g("num_conta"),
@@ -320,6 +325,13 @@ function SubcontaForm({ clientId, initial, onSaved, onCancel }: {
         ? await updateSubconta(initial.id, payload)
         : await createSubconta(payload);
       if (res.error) { setError(res.error); return; }
+      if (mostraPerc) {
+        const subId = initial?.id ?? (res as { id?: string | null }).id;
+        if (subId) {
+          const r2 = await setPercRepasseConta(clientId, subId, percConta);
+          if (r2.error) { setError(r2.error); return; }
+        }
+      }
       setError(null);
       onSaved();
     });
@@ -354,6 +366,11 @@ function SubcontaForm({ clientId, initial, onSaved, onCancel }: {
           </select>
         </div>
       </div>
+      {mostraPerc && (
+        <div><label className={labelCls}>% de repasse desta conta (opcional)</label>
+          <input name="perc_repasse" type="number" min="0" max="100" step="any" defaultValue={percRepasse ?? ""} placeholder="vazio = usa o % do cliente" className={inputCls} />
+          <p className="text-[10px] text-ps-muted mt-0.5">Ex.: 16 para uma conta que repassa 16% enquanto o cliente repassa 25%.</p></div>
+      )}
       <div className="grid grid-cols-4 gap-2">
         <div><label className={labelCls}>Fee IN</label>
           <input name="in_val" type="number" step="0.0001" min="0" defaultValue={initial?.in_val ?? 0} className={inputCls} /></div>
@@ -487,6 +504,7 @@ function MerchantCard({ client, onRefresh }: { client: Client; onRefresh: () => 
             {addingSub && (
               <SubcontaForm
                 clientId={client.id}
+                mostraPerc={client.modelo === "fee_perc"}
                 onSaved={() => { setAddingSub(false); onRefresh(); }}
                 onCancel={() => setAddingSub(false)}
               />
@@ -503,6 +521,8 @@ function MerchantCard({ client, onRefresh }: { client: Client; onRefresh: () => 
                     <SubcontaForm
                       clientId={client.id}
                       initial={sub}
+                      mostraPerc={client.modelo === "fee_perc"}
+                      percRepasse={(client.faixas_mens as any)?.perc_contas?.[sub.id] ?? null}
                       onSaved={() => { setEditingSub(null); onRefresh(); }}
                       onCancel={() => setEditingSub(null)}
                     />
@@ -511,6 +531,9 @@ function MerchantCard({ client, onRefresh }: { client: Client; onRefresh: () => 
                       <div className="min-w-0">
                         <p className="font-semibold text-ps-ink truncate">{sub.razao}</p>
                         <p className="text-ps-muted">{sub.cnpj || "—"} · Conta: {sub.num_conta || "—"}</p>
+                        {client.modelo === "fee_perc" && (client.faixas_mens as any)?.perc_contas?.[sub.id] != null && (
+                          <p className="text-ps-muted">Repasse próprio: {(client.faixas_mens as any).perc_contas[sub.id]}%</p>
+                        )}
                         {(sub.in_val || sub.out_val) && (
                           <p className="text-ps-muted">IN: {sub.in_val} / OUT: {sub.out_val}</p>
                         )}

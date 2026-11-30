@@ -160,10 +160,10 @@ export async function createSubconta(data: {
   out_tipo?: string; out_val?: number; rep_out?: number; status?: string;
 }) {
   const supabase = createClient();
-  const { error } = await supabase.from("billing_subcontas").insert(data);
-  if (error) return { error: error.message };
+  const { data: criada, error } = await supabase.from("billing_subcontas").insert(data).select("id").single();
+  if (error) return { error: error.message, id: null as string | null };
   revalidatePath("/faturamento/clientes");
-  return { error: null };
+  return { error: null, id: (criada?.id ?? null) as string | null };
 }
 
 export async function updateSubconta(id: string, data: {
@@ -508,5 +508,24 @@ export async function excluirNotaDebito(ndId: string) {
   const { error } = await supabase.from("billing_debit_notes").delete().eq("id", ndId);
   if (error) return { error: error.message };
   revalidatePath("/faturamento/notas-debito");
+  return { error: null };
+}
+
+// % de repasse próprio de uma conta (clientes "fee + % de divisão"): fica em faixas_mens.perc_contas
+// do cliente, por id da subconta. perc vazio/nulo remove o % próprio e a conta volta a usar o % do cliente.
+export async function setPercRepasseConta(clientId: string, subcontaId: string, perc: number | null) {
+  const supabase = createClient();
+  const { data: cli, error: e1 } = await supabase.from("billing_clients").select("faixas_mens").eq("id", clientId).single();
+  if (e1) return { error: e1.message };
+  const atual = cli?.faixas_mens && !Array.isArray(cli.faixas_mens) ? { ...(cli.faixas_mens as any) } : {};
+  const mapa: Record<string, number> = { ...(atual.perc_contas ?? {}) };
+  if (perc == null || !Number.isFinite(perc)) delete mapa[subcontaId];
+  else if (perc < 0 || perc > 100) return { error: "O % de repasse deve estar entre 0 e 100." };
+  else mapa[subcontaId] = perc;
+  if (Object.keys(mapa).length > 0) atual.perc_contas = mapa; else delete atual.perc_contas;
+  const { error } = await supabase.from("billing_clients").update({ faixas_mens: atual }).eq("id", clientId);
+  if (error) return { error: error.message };
+  revalidatePath("/faturamento/clientes");
+  revalidatePath("/faturamento/emitir");
   return { error: null };
 }

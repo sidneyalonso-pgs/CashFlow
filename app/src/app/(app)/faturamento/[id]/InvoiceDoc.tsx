@@ -552,6 +552,10 @@ export function FeePercDoc({ inv, client }: { inv: any; client: any }) {
   const fee = Number(d.fee ?? inv.total_faturado ?? 0);
   const repasse = Number(d.repasse ?? inv.total_repasse ?? 0);
   const perc = Number(d.perc ?? (fee > 0 ? (repasse / fee) * 100 : 0));
+  // repasse de cada conta = (fee − custo de transação) × % da conta; a lista vai do maior para o menor repasse
+  const repasseConta = (c: any) => (Number(c.fee ?? 0) - Number(c.qtd ?? 0) * Number(d.custo_tx ?? 0)) * Number(c.perc ?? perc) / 100;
+  const contas: any[] = Array.isArray(d.contas) ? [...d.contas].sort((a, b) => repasseConta(b) - repasseConta(a)) : [];
+  const percContaVaria = contas.some((c) => c.perc != null && Number(c.perc) !== perc);
   return (
     <div className="doc-navy bg-white p-10">
       <div className="flex justify-between items-start mb-6">
@@ -574,9 +578,9 @@ export function FeePercDoc({ inv, client }: { inv: any; client: any }) {
         <p className="font-bold text-ps-ink text-base">{client?.razao ?? "—"}</p>
         {client?.cnpj && <p className="text-xs text-ps-muted">CNPJ: {client.cnpj}</p>}
       </div>
-      {Array.isArray(d.contas) && d.contas.length > 0 && (() => {
+      {contas.length > 0 && (() => {
         // sem custo por transação ninguém informa quantidade: a coluna só aparece se alguma conta tiver
-        const mostraQtd = d.contas.some((c: any) => Number(c.qtd ?? 0) > 0);
+        const mostraQtd = contas.some((c: any) => Number(c.qtd ?? 0) > 0);
         return (
         <table className="w-full border-collapse text-xs mb-5">
           <thead>
@@ -584,14 +588,18 @@ export function FeePercDoc({ inv, client }: { inv: any; client: any }) {
               <th className="text-left px-4 py-2 font-semibold">Conta</th>
               {mostraQtd && <th className="text-right px-4 py-2 font-semibold">Transações</th>}
               <th className="text-right px-4 py-2 font-semibold">Fee</th>
+              {percContaVaria && <th className="text-right px-4 py-2 font-semibold">% repasse</th>}
+              <th className="text-right px-4 py-2 font-semibold">Repasse</th>
             </tr>
           </thead>
           <tbody>
-            {d.contas.map((c: any, i: number) => (
+            {contas.map((c: any, i: number) => (
               <tr key={c.id ?? i} className="border-b border-ps-navy/5">
                 <td className="px-4 py-2 text-ps-ink">{c.razao} <span className="text-ps-muted">· {c.num_conta}</span></td>
                 {mostraQtd && <td className="px-4 py-2 text-right tabular-nums">{Number(c.qtd ?? 0).toLocaleString("pt-BR")}</td>}
                 <td className="px-4 py-2 text-right tabular-nums">{N(Number(c.fee ?? 0))}</td>
+                {percContaVaria && <td className="px-4 py-2 text-right tabular-nums text-ps-muted">{Number(c.perc ?? perc).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%</td>}
+                <td className="px-4 py-2 text-right tabular-nums font-semibold text-ps-ink">{N(repasseConta(c))}</td>
               </tr>
             ))}
           </tbody>
@@ -618,7 +626,7 @@ export function FeePercDoc({ inv, client }: { inv: any; client: any }) {
           )}
           <tr className="border-b border-ps-navy/5">
             <td className="px-4 py-3 text-ps-ink">Percentual de divisão</td>
-            <td className="px-4 py-3 text-right tabular-nums text-ps-muted">{perc.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%</td>
+            <td className="px-4 py-3 text-right tabular-nums text-ps-muted">{percContaVaria ? "por conta (ver acima)" : `${perc.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%`}</td>
           </tr>
         </tbody>
       </table>
