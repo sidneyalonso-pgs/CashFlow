@@ -95,6 +95,8 @@ export function EmitirFaturaForm({
   const [cPaPf, setCPaPf] = useState(0);
   const [cSubAtivas, setCSubAtivas] = useState(0);
   const [cPixIn, setCPixIn] = useState(0);
+  // Fee Pix já cobrado em outra fatura: não soma no total do cliente, mas continua na base do repasse ao parceiro
+  const [pixJaCobrado, setPixJaCobrado] = useState(false);
   const [cPixOut, setCPixOut] = useState(0);
   const [cTedIn, setCTedIn] = useState(0);
   const [cTedOut, setCTedOut] = useState(0);
@@ -134,7 +136,8 @@ export function EmitirFaturaForm({
     { descricao: "TED IN", qtd: cTedIn, valUnit: Number(cfg.ted ?? 0) },
     { descricao: "TED OUT", qtd: cTedOut, valUnit: Number(cfg.ted ?? 0) },
   ].map(i => ({ ...i, total: round2(i.qtd * i.valUnit) })) : [];
-  const comboBruto = round2(comboItens.reduce((s, i) => s + i.total, 0));
+  const jaCobrado = (d: string) => pixJaCobrado && /^PIX/.test(d);
+  const comboBruto = round2(comboItens.filter(i => !jaCobrado(i.descricao)).reduce((s, i) => s + i.total, 0));
   // o repasse incide só sobre as tarifas transacionais (PIX e TED), não sobre mensalidade nem criação/manutenção de contas
   const comboBaseRepasse = round2(comboItens.filter(i => /^(PIX|TED)\b/.test(i.descricao)).reduce((s, i) => s + i.total, 0));
   const comboRepasse = round2(comboBaseRepasse * (Number(cfg.repasse_perc ?? 0) / 100));
@@ -259,7 +262,7 @@ export function EmitirFaturaForm({
     } : undefined;
 
     const comboDetalhe = isCombo ? {
-      itens: comboItens.filter(i => i.qtd > 0),
+      itens: comboItens.filter(i => i.qtd > 0).map(i => (jaCobrado(i.descricao) ? { ...i, ja_cobrado: true } : i)),
       repasse_perc: Number(cfg.repasse_perc ?? 0),
       base_repasse: comboBaseRepasse,
       parceiro: cfg.parceiro ?? null,
@@ -670,7 +673,7 @@ export function EmitirFaturaForm({
                   <input type="number" min="0" value={cPixIn} onChange={e => setCPixIn(Number(e.target.value))} className={inputCls} /></div>
                 <div><label className={labelCls}>Qtd PIX OUT</label>
                   <input type="number" min="0" value={cPixOut} onChange={e => setCPixOut(Number(e.target.value))} className={inputCls} /></div>
-                <div />
+                <label className="flex items-center gap-2 text-xs text-ps-ink self-end pb-2"><input type="checkbox" checked={pixJaCobrado} onChange={e => setPixJaCobrado(e.target.checked)} />Fee Pix já cobrado (não soma no total; entra só no repasse)</label>
                 <div><label className={labelCls}>Qtd TED IN ({fmt(Number(cfg.ted ?? 0))})</label>
                   <input type="number" min="0" value={cTedIn} onChange={e => setCTedIn(Number(e.target.value))} className={inputCls} /></div>
                 <div><label className={labelCls}>Qtd TED OUT</label>
