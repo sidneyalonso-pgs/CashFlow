@@ -510,6 +510,12 @@ export function ComboDoc({ inv, client, subcontas }: { inv: any; client: any; su
       </table>
       <div className="mt-5 flex justify-end">
         <div className="min-w-[300px]">
+          {Number(inv.desconto_val) > 0 && (
+            <div className="mb-2 space-y-1 text-xs text-ps-muted">
+              <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{N(Number(inv.total) + Number(inv.desconto_val))}</span></div>
+              <div className="flex justify-between"><span>Desconto ({Number(inv.desconto_perc)}%)</span><span className="tabular-nums text-amber-600">−{N(inv.desconto_val)}</span></div>
+            </div>
+          )}
           <div className="bg-ps-navy text-white rounded px-5 py-3.5 flex justify-between items-center font-bold">
             <span className="text-sm uppercase tracking-wide">Total a Pagar</span>
             <span className="text-ps-green tabular-nums text-xl">{N(inv.total)}</span>

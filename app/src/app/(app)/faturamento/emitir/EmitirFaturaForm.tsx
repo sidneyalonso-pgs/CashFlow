@@ -71,7 +71,10 @@ export function EmitirFaturaForm({
   const [repInOverride, setRepInOverride] = useState<number | null>(null);
   const [repOutOverride, setRepOutOverride] = useState<number | null>(null);
   const [numContas, setNumContas] = useState(0);
-  const [descontoPerc, setDescontoPerc] = useState(0);
+  // desconto em % ou em R$: vale o último campo editado, o outro é calculado a partir dele
+  const [descontoPercIn, setDescontoPercIn] = useState(0);
+  const [descontoValIn, setDescontoValIn] = useState(0);
+  const [descontoModo, setDescontoModo] = useState<"perc" | "val">("perc");
   const [dataVencimento, setDataVencimento] = useState("");
   const [dataRepasse, setDataRepasse] = useState("");
   const [obs, setObs] = useState("");
@@ -212,11 +215,14 @@ export function EmitirFaturaForm({
 
   const mens = client?.modelo === "mensalidade" ? calcMensalidade(faixas, numContas) : null;
   const totalFaturado = isFeePerc ? fpFee : isCombo ? comboBruto : client?.modelo === "mensalidade" ? (mens?.val ?? 0) : isBets ? bTotal : feeIn + feeOut;
-  const descontoVal = isCombo || isFeePerc ? 0 : totalFaturado * (descontoPerc / 100);
+  // base do desconto: o valor cobrado do cliente (no combo, o total da fatura; em fee % não há desconto)
+  const baseDesconto = isFeePerc ? 0 : isCombo ? comboBruto : totalFaturado;
+  const descontoVal = isFeePerc ? 0 : descontoModo === "perc" ? round2(baseDesconto * (descontoPercIn / 100)) : round2(Math.min(Math.max(descontoValIn, 0), baseDesconto));
+  const descontoPerc = isFeePerc ? 0 : descontoModo === "perc" ? descontoPercIn : baseDesconto > 0 ? round2((descontoVal / baseDesconto) * 100) : 0;
   const totalRepasse = isFeePerc ? fpRepasse : isCombo ? comboRepasse : (client?.modelo === "mensalidade" || isBets) ? 0 : repasseIn + repasseOut;
   // total = receita liquida da PagSmile (fee), descontando o repasse que sera devolvido ao cliente.
   // No combo o cliente paga o valor cheio e o repasse ao parceiro sai à parte, então total = valor da fatura.
-  const total = isCombo ? comboBruto : totalFaturado - descontoVal - totalRepasse;
+  const total = isCombo ? round2(comboBruto - descontoVal) : totalFaturado - descontoVal - totalRepasse;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -710,8 +716,9 @@ export function EmitirFaturaForm({
 
           <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-5 space-y-4">
             <h3 className="font-semibold text-ps-ink text-sm border-b border-ps-navy/5 pb-3">Ajustes e datas</h3>
-            <div className="grid grid-cols-3 gap-4">
-              <div><label className={labelCls}>Desconto (%)</label><input type="number" min="0" max="100" step="any" value={isCombo || isFeePerc ? 0 : descontoPerc} disabled={isCombo || isFeePerc} onChange={e => setDescontoPerc(Number(e.target.value))} className={inputCls} /></div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div><label className={labelCls}>Desconto (%)</label><input type="number" min="0" max="100" step="any" value={descontoModo === "perc" ? descontoPercIn : descontoPerc} disabled={isFeePerc} onChange={e => { setDescontoModo("perc"); setDescontoPercIn(Number(e.target.value)); }} className={inputCls} /></div>
+              <div><label className={labelCls}>Desconto (R$)</label><input type="number" min="0" step="0.01" value={descontoModo === "val" ? descontoValIn : descontoVal} disabled={isFeePerc} onChange={e => { setDescontoModo("val"); setDescontoValIn(Number(e.target.value)); }} className={inputCls} /></div>
               <div><label className={labelCls}>Vencimento</label><input type="date" value={dataVencimento || vencPadrao} onChange={e => setDataVencimento(e.target.value)} className={inputCls} /></div>
               <div><label className={labelCls}>Data de repasse</label><input type="date" value={dataRepasse} onChange={e => setDataRepasse(e.target.value)} className={inputCls} /></div>
             </div>
@@ -767,7 +774,7 @@ export function EmitirFaturaForm({
                 {client.modelo === "mensalidade" && mens && (
                   <div className="flex justify-between text-sm"><span className="text-white/70">Mensalidade ({mens.faixa})</span><span>{fmt(mens.val)}</span></div>
                 )}
-                {descontoPerc > 0 && (
+                {descontoVal > 0 && (
                   <div className="flex justify-between text-sm"><span className="text-white/70">Desconto ({descontoPerc}%)</span><span className="text-amber-300">−{fmt(descontoVal)}</span></div>
                 )}
                 <div className="border-t border-white/10 pt-3">
