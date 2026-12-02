@@ -457,7 +457,7 @@ export function BetsDoc({ inv, client, det }: { inv: any; client: any; det: any 
 // O repasse ao parceiro é interno e não aparece no documento do cliente.
 export function ComboDoc({ inv, client, subcontas }: { inv: any; client: any; subcontas: any[] }) {
   // itens marcados como já cobrados (ex.: Fee Pix de outra fatura) não entram no documento do cliente
-  const itens: any[] = (Array.isArray(inv.subcontas_detalhe?.itens) ? inv.subcontas_detalhe.itens : []).filter((it: any) => !it.ja_cobrado);
+  const itens: any[] = (Array.isArray(inv.subcontas_detalhe?.itens) ? inv.subcontas_detalhe.itens : []).filter((it: any) => !it.ja_cobrado).map((it: any) => (it.total_cobrado != null ? { ...it, qtd: it.qtd_cobrada ?? it.qtd, total: it.total_cobrado } : it));
   const dadosBanc = "Banco Inter | Ag. 1 | CC 35635543-8 | CNPJ: 37.753.531/0001-65 | PIX: Pagsmile Instituição de Pagamento LTDA";
   return (
     <div className="doc-navy bg-white p-10">

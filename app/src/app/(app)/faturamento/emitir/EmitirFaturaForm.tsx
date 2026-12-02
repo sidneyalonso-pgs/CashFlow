@@ -100,6 +100,8 @@ export function EmitirFaturaForm({
   const [cPixIn, setCPixIn] = useState(0);
   // Fee Pix já cobrado em outra fatura: não soma no total do cliente, mas continua na base do repasse ao parceiro
   const [pixJaCobrado, setPixJaCobrado] = useState(false);
+  // Combo por conta: PIX de cada conta e, por conta, se o Fee Pix já foi cobrado (some do total do cliente, fica no repasse)
+  const [cContas, setCContas] = useState<Record<string, { pixIn: number; pixOut: number; jaCobrado: boolean }>>({});
   const [cPixOut, setCPixOut] = useState(0);
   const [cTedIn, setCTedIn] = useState(0);
   const [cTedOut, setCTedOut] = useState(0);
@@ -129,18 +131,25 @@ export function EmitirFaturaForm({
     : Math.round(fpBase * fpPercEfetivo) / 100;
   const cfg = (isCombo && client?.faixas_mens && !Array.isArray(client.faixas_mens) ? client.faixas_mens : {}) as any;
   const round2 = (n: number) => Math.round(n * 100) / 100;
+  const contasCombo = isCombo ? (subcontasMap[clientId] ?? []).filter(s => s.status === "ativa") : [];
+  const comboPorConta = contasCombo.length > 0;
+  const cc = (id: string) => cContas[id] ?? { pixIn: 0, pixOut: 0, jaCobrado: false };
+  const pixInTot = comboPorConta ? contasCombo.reduce((t, c) => t + cc(c.id).pixIn, 0) : cPixIn;
+  const pixOutTot = comboPorConta ? contasCombo.reduce((t, c) => t + cc(c.id).pixOut, 0) : cPixOut;
+  const pixInCob = comboPorConta ? contasCombo.reduce((t, c) => t + (cc(c.id).jaCobrado ? 0 : cc(c.id).pixIn), 0) : pixJaCobrado ? 0 : cPixIn;
+  const pixOutCob = comboPorConta ? contasCombo.reduce((t, c) => t + (cc(c.id).jaCobrado ? 0 : cc(c.id).pixOut), 0) : pixJaCobrado ? 0 : cPixOut;
   const comboItens = isCombo ? [
     { descricao: "Manutenção da conta Master (mensal)", qtd: 1, valUnit: Number(cfg.master ?? 0) },
     { descricao: "Criação de subconta PJ", qtd: cSubPj, valUnit: Number(cfg.sub_pj ?? 0) },
     { descricao: "Manutenção de subconta", qtd: cSubAtivas, valUnit: Number(cfg.manut_sub ?? 0) },
     { descricao: "Criação de conta PA – PF", qtd: cPaPf, valUnit: Number(cfg.conta_pa_pf ?? 0) },
-    { descricao: "PIX IN", qtd: cPixIn, valUnit: Number(cfg.pix ?? 0) },
-    { descricao: "PIX OUT", qtd: cPixOut, valUnit: Number(cfg.pix ?? 0) },
+    { descricao: "PIX IN", qtd: pixInTot, qtdCob: pixInCob, valUnit: Number(cfg.pix ?? 0) },
+    { descricao: "PIX OUT", qtd: pixOutTot, qtdCob: pixOutCob, valUnit: Number(cfg.pix ?? 0) },
     { descricao: "TED IN", qtd: cTedIn, valUnit: Number(cfg.ted ?? 0) },
     { descricao: "TED OUT", qtd: cTedOut, valUnit: Number(cfg.ted ?? 0) },
-  ].map(i => ({ ...i, total: round2(i.qtd * i.valUnit) })) : [];
-  const jaCobrado = (d: string) => pixJaCobrado && /^PIX/.test(d);
-  const comboBruto = round2(comboItens.filter(i => !jaCobrado(i.descricao)).reduce((s, i) => s + i.total, 0));
+  ].map(({ qtdCob, ...i }: { descricao: string; qtd: number; qtdCob?: number; valUnit: number }) => ({ ...i, qtdCobrada: qtdCob ?? i.qtd, total: round2(i.qtd * i.valUnit), totalCobrado: round2((qtdCob ?? i.qtd) * i.valUnit) })) : [];
+  // o cliente paga só o que ainda não foi cobrado; a base do repasse (abaixo) usa o total de todas as contas
+  const comboBruto = round2(comboItens.reduce((s, i) => s + i.totalCobrado, 0));
   // o repasse incide só sobre as tarifas transacionais (PIX e TED), não sobre mensalidade nem criação/manutenção de contas
   const comboBaseRepasse = round2(comboItens.filter(i => /^(PIX|TED)\b/.test(i.descricao)).reduce((s, i) => s + i.total, 0));
   const comboRepasse = round2(comboBaseRepasse * (Number(cfg.repasse_perc ?? 0) / 100));
@@ -268,7 +277,9 @@ export function EmitirFaturaForm({
     } : undefined;
 
     const comboDetalhe = isCombo ? {
-      itens: comboItens.filter(i => i.qtd > 0).map(i => (jaCobrado(i.descricao) ? { ...i, ja_cobrado: true } : i)),
+      itens: comboItens.filter(i => i.qtd > 0).map(({ qtdCobrada, totalCobrado, ...i }) =>
+        totalCobrado === i.total ? i : { ...i, ja_cobrado: qtdCobrada === 0, qtd_cobrada: qtdCobrada, total_cobrado: totalCobrado }),
+      ...(comboPorConta ? { contas_pix: contasCombo.map(c => ({ razao: c.razao, num_conta: c.num_conta, pix_in: cc(c.id).pixIn, pix_out: cc(c.id).pixOut, ja_cobrado: cc(c.id).jaCobrado })).filter(c => c.pix_in > 0 || c.pix_out > 0) } : {}),
       repasse_perc: Number(cfg.repasse_perc ?? 0),
       base_repasse: comboBaseRepasse,
       parceiro: cfg.parceiro ?? null,
@@ -675,16 +686,44 @@ export function EmitirFaturaForm({
                 <div><label className={labelCls}>Subcontas ativas ({fmt(Number(cfg.manut_sub ?? 0))})</label>
                   <input type="number" min="0" value={cSubAtivas} onChange={e => setCSubAtivas(Number(e.target.value))} className={inputCls} />
                   <p className="text-xs text-ps-muted mt-1">Carregado do cadastro: {subcontasAtivas[clientId] ?? 0}</p></div>
+                {!comboPorConta && (<>
                 <div><label className={labelCls}>Qtd PIX IN ({fmt(Number(cfg.pix ?? 0))})</label>
                   <input type="number" min="0" value={cPixIn} onChange={e => setCPixIn(Number(e.target.value))} className={inputCls} /></div>
                 <div><label className={labelCls}>Qtd PIX OUT</label>
                   <input type="number" min="0" value={cPixOut} onChange={e => setCPixOut(Number(e.target.value))} className={inputCls} /></div>
                 <label className="flex items-center gap-2 text-xs text-ps-ink self-end pb-2"><input type="checkbox" checked={pixJaCobrado} onChange={e => setPixJaCobrado(e.target.checked)} />Fee Pix já cobrado (não soma no total; entra só no repasse)</label>
+                </>)}
                 <div><label className={labelCls}>Qtd TED IN ({fmt(Number(cfg.ted ?? 0))})</label>
                   <input type="number" min="0" value={cTedIn} onChange={e => setCTedIn(Number(e.target.value))} className={inputCls} /></div>
                 <div><label className={labelCls}>Qtd TED OUT</label>
                   <input type="number" min="0" value={cTedOut} onChange={e => setCTedOut(Number(e.target.value))} className={inputCls} /></div>
               </div>
+              {comboPorConta && (
+                <div>
+                  <p className="text-xs font-semibold text-ps-ink mb-1">PIX por conta ({fmt(Number(cfg.pix ?? 0))} por transação)</p>
+                  <p className="text-xs text-ps-muted mb-2">Marque "já cobrado" nas contas cujo Fee Pix foi cobrado antes: o valor sai do total do cliente, mas continua na base do repasse.</p>
+                  <div className="overflow-x-auto border border-ps-navy/10 rounded-ps-sm">
+                    <table className="w-full text-xs">
+                      <thead><tr className="bg-ps-navy/5 text-left"><th className="px-3 py-2">Conta</th><th className="px-3 py-2 w-28">PIX IN</th><th className="px-3 py-2 w-28">PIX OUT</th><th className="px-3 py-2 w-24">Já cobrado</th><th className="px-3 py-2 w-28 text-right">A cobrar</th></tr></thead>
+                      <tbody>
+                        {contasCombo.map(c => {
+                          const v = cc(c.id);
+                          const set = (patch: Partial<{ pixIn: number; pixOut: number; jaCobrado: boolean }>) => setCContas(prev => ({ ...prev, [c.id]: { ...cc(c.id), ...patch } }));
+                          return (
+                            <tr key={c.id} className="border-t border-ps-navy/5">
+                              <td className="px-3 py-1.5"><span className="font-medium">{c.razao}</span> <span className="text-ps-muted">{c.num_conta}</span></td>
+                              <td className="px-3 py-1.5"><input type="number" min="0" value={v.pixIn} onChange={e => set({ pixIn: Number(e.target.value) })} className={inputSmCls} /></td>
+                              <td className="px-3 py-1.5"><input type="number" min="0" value={v.pixOut} onChange={e => set({ pixOut: Number(e.target.value) })} className={inputSmCls} /></td>
+                              <td className="px-3 py-1.5"><input type="checkbox" checked={v.jaCobrado} onChange={e => set({ jaCobrado: e.target.checked })} /></td>
+                              <td className="px-3 py-1.5 text-right tabular-nums">{fmt(v.jaCobrado ? 0 : round2((v.pixIn + v.pixOut) * Number(cfg.pix ?? 0)))}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -766,7 +805,7 @@ export function EmitirFaturaForm({
                 {isCombo && (
                   <>
                     {comboItens.filter(i => i.qtd > 0).map(i => (
-                      <div key={i.descricao} className="flex justify-between text-sm"><span className="text-white/70">{i.descricao}{i.qtd !== 1 ? ` (${i.qtd.toLocaleString("pt-BR")})` : ""}</span><span>{fmt(i.total)}</span></div>
+                      <div key={i.descricao} className="flex justify-between text-sm"><span className="text-white/70">{i.descricao}{i.qtd !== 1 ? ` (${i.qtd.toLocaleString("pt-BR")})` : ""}</span><span>{fmt(i.totalCobrado)}{i.totalCobrado !== i.total ? <span className="text-white/40 text-xs"> (de {fmt(i.total)})</span> : null}</span></div>
                     ))}
                     <div className="flex justify-between text-sm"><span className="text-white/70">Repasse parceiro ({Number(cfg.repasse_perc ?? 0)}%)</span><span className="text-red-300">−{fmt(comboRepasse)}</span></div>
                   </>
