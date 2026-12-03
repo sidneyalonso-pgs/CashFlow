@@ -749,6 +749,7 @@ export function ComboIntroducerDoc({ inv, client }: { inv: any; client: any }) {
 export function InvoiceDocument({ inv, via }: { inv: any; via?: string }) {
   const { client, isBets, isMensalidade, det, subcontas } = parseInvoiceData(inv);
   if (inv.modelo === "fee_perc") return <FeePercDoc inv={inv} client={client} />;
+  if (inv.modelo === "saldos") return <SaldosDoc inv={inv} client={client} />;
   if (inv.modelo === "combo") {
     return via === "introducer"
       ? <ComboIntroducerDoc inv={inv} client={client} />
@@ -757,4 +758,90 @@ export function InvoiceDocument({ inv, via }: { inv: any; via?: string }) {
   if (isMensalidade) return <MensalidadeDoc inv={inv} client={client} subcontas={subcontas} />;
   if (isBets) return <BetsDoc inv={inv} client={client} det={det} />;
   return <TransacaoDoc inv={inv} client={client} subcontas={subcontas} />;
+}
+
+// Remuneração de saldos: saldo de fim de dia × CDI do dia, parte do cliente. Espelha o modelo enviado ao cliente.
+export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
+  const d = inv.subcontas_detalhe?.saldos ?? {};
+  const dias: Array<{ data: string; saldo: number; rem: number }> = Array.isArray(d.dias) ? d.dias : [];
+  const remCliente = Number(d.cliente ?? inv.total_repasse ?? 0);
+  const saldoAtual = Number(d.saldo_atual ?? (dias.length ? dias[dias.length - 1].saldo : 0));
+  const periodo = inv.inicio && inv.fim ? `${fmtDate(inv.inicio)} a ${fmtDate(inv.fim)}` : "—";
+  const navy = "#0B1A2E";
+  const verde = "#12A37A";
+  const mesAno = (() => {
+    const [y, m] = String(inv.competencia ?? "").split("-");
+    const meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    return y && m ? `${meses[parseInt(m) - 1]} de ${y}` : "—";
+  })();
+  return (
+    <div className="bg-white overflow-hidden rounded-xl border border-ps-navy/10" style={{ fontFamily: "inherit" }}>
+      <div className="flex items-center justify-between px-10 py-7" style={{ background: navy, color: "#fff" }}>
+        <div className="flex items-center gap-5">
+          <Logo />
+          <h1 className="text-2xl font-black tracking-wide uppercase">Remuneração de saldos</h1>
+        </div>
+        <div className="text-right">
+          <span className="inline-block rounded-md px-4 py-2 text-sm font-semibold" style={{ background: verde }}>Período: {periodo}</span>
+          <p className="text-xs mt-2" style={{ color: "#9FB0C3" }}>Competência: {mesAno}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-8 px-10 py-6" style={{ background: "#F6F8FB" }}>
+        <div>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#8795A8" }}>Emitente</p>
+          <p className="font-semibold text-base" style={{ color: navy }}>Pagsmile Instituição de Pagamento Ltda</p>
+          <p className="text-xs" style={{ color: "#8795A8" }}>CNPJ: 37.753.531/0001-65</p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#8795A8" }}>Cliente</p>
+          <p className="font-semibold text-base" style={{ color: navy }}>{client?.razao ?? "—"}</p>
+          {client?.cnpj && <p className="text-xs" style={{ color: "#8795A8" }}>CNPJ: {client.cnpj}</p>}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-6 px-10 py-5" style={{ background: navy, color: "#fff" }}>
+        <div>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>Período</p>
+          <p className="font-semibold text-sm">{periodo}</p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>Saldo atual</p>
+          <p className="font-semibold text-sm tabular-nums">{N(saldoAtual)}</p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>Remuneração cliente</p>
+          <p className="font-semibold text-sm tabular-nums" style={{ color: "#2FD3A0" }}>{N(remCliente)}</p>
+        </div>
+      </div>
+      <div className="px-10 py-6">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr style={{ background: navy, color: "#fff" }}>
+              <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide w-14">Dia</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide">Data</th>
+              <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Saldo em conta</th>
+              <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dias.map((x, i) => (
+              <tr key={x.data} style={{ background: i % 2 ? "#F6F8FB" : "#fff", borderBottom: "1px solid #E8EDF3" }}>
+                <td className="px-4 py-2.5" style={{ color: "#8795A8" }}>{i + 1}</td>
+                <td className="px-4 py-2.5" style={{ color: navy }}>{fmtDate(x.data)}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums" style={{ color: navy }}>{N(Number(x.saldo))}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums font-semibold" style={{ color: verde }}>{N(Number(x.rem))}</td>
+              </tr>
+            ))}
+            <tr style={{ background: "#E9F8F1" }}>
+              <td className="px-4 py-3 font-bold uppercase text-xs" colSpan={3} style={{ color: navy }}>Total do período</td>
+              <td className="px-4 py-3 text-right tabular-nums font-bold" style={{ color: verde }}>{N(remCliente)}</td>
+            </tr>
+          </tbody>
+        </table>
+        {inv.obs && <p className="mt-4 text-xs" style={{ color: "#8795A8" }}>{inv.obs}</p>}
+      </div>
+      <p className="text-center text-xs px-10 py-4 border-t" style={{ color: "#8795A8", borderColor: "#E8EDF3" }}>
+        Pagsmile Instituição de Pagamento Ltda · CNPJ 37.753.531/0001-65 · Documento gerado em {fmtDate(inv.data_emissao)}
+      </p>
+    </div>
+  );
 }

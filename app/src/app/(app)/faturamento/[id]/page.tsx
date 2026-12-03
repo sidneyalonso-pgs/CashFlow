@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatBRL } from "@/lib/calculations/money";
 import { InvoiceActions } from "./InvoiceActions";
 import { PrintButton } from "./PrintButton";
-import { ComboDoc, ComboIntroducerDoc, FeePercDoc } from "./InvoiceDoc";
+import { ComboDoc, ComboIntroducerDoc, FeePercDoc, SaldosDoc } from "./InvoiceDoc";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -649,8 +649,9 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
           {isCombo && viaIntroducer && <ComboIntroducerDoc inv={inv} client={client} />}
           {isCombo && !viaIntroducer && <ComboDoc inv={inv} client={client} subcontas={subcontas} />}
           {inv.modelo === "fee_perc" && <FeePercDoc inv={inv} client={client} />}
+          {inv.modelo === "saldos" && <SaldosDoc inv={inv} client={client} />}
           {isMensalidade && <MensalidadeDoc inv={inv} client={client} subcontas={subcontas} />}
-          {!isMensalidade && !isBets && !isCombo && inv.modelo !== "fee_perc" && <TransacaoDoc inv={inv} client={client} subcontas={subcontas} />}
+          {!isMensalidade && !isBets && !isCombo && inv.modelo !== "fee_perc" && inv.modelo !== "saldos" && <TransacaoDoc inv={inv} client={client} subcontas={subcontas} />}
           {isBets && <BetsDoc inv={inv} client={client} company={company} det={det} />}
         </div>
 

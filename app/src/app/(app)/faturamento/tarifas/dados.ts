@@ -112,7 +112,7 @@ export function montaBaseTarifas(clients: any[], ultimoPeriodo: Record<string, {
       const origem = s ?? c;
       const edit: LinhaTarifa["edit"] =
         c.modelo === "combo" ? "combo" : c.modelo === "fee_perc" ? "fee_perc"
-        : c.modelo === "mensalidade" || c.modelo === "mensalidade_intro" ? "nenhum"
+        : c.modelo === "mensalidade" || c.modelo === "mensalidade_intro" || c.modelo === "saldos" ? "nenhum"
         : s ? "subconta" : "cliente";
       return {
         ...base,

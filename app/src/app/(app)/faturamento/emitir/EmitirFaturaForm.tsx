@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { emitirFatura } from "../actions";
+import { calculaRemuneracaoSaldos, diasUteis, ehDiaUtil } from "@/lib/calculations/remuneracaoSaldos";
 
 type Client = {
   id: string; razao: string; modelo: string;
@@ -97,6 +98,11 @@ export function EmitirFaturaForm({
   const [cSubPj, setCSubPj] = useState(0);
   const [cPaPf, setCPaPf] = useState(0);
   const [cSubAtivas, setCSubAtivas] = useState(0);
+  // Remuneração de saldos: CDI diário (% ao dia, o mesmo no período todo) e saldo de fim de dia por dia útil
+  const [sCdi, setSCdi] = useState(0);
+  const [sSaldos, setSSaldos] = useState<Record<string, number>>({});
+  const [sSaldoUnico, setSSaldoUnico] = useState(0);
+  const [sAviso, setSAviso] = useState<string | null>(null);
   const [cPixIn, setCPixIn] = useState(0);
   // Fee Pix já cobrado em outra fatura: não soma no total do cliente, mas continua na base do repasse ao parceiro
   const [pixJaCobrado, setPixJaCobrado] = useState(false);
@@ -112,6 +118,13 @@ export function EmitirFaturaForm({
   const isCombo = client?.modelo === "combo";
   // Fee informado + % de divisão: informamos o fee do período e o % que vai para o parceiro
   const isFeePerc = client?.modelo === "fee_perc";
+  const isSaldos = client?.modelo === "saldos";
+  const sCfg = (isSaldos && client?.faixas_mens && !Array.isArray(client.faixas_mens) ? client.faixas_mens : {}) as any;
+  const sPerc = Number(sCfg.perc_repasse ?? 50);
+  const sPercCdi = Number(sCfg.perc_cdi ?? 100);
+  const sDias = isSaldos ? diasUteis(inicio, fim) : [];
+  const sRes = isSaldos ? calculaRemuneracaoSaldos(sDias.map(d => ({ data: d, saldo: sSaldos[d] ?? 0 })), sCdi, sPercCdi, sPerc) : null;
+  const sSemSaldo = sDias.filter(d => !(sSaldos[d] > 0));
   const feePercPadrao = Number((client?.faixas_mens as any)?.perc_repasse ?? 0);
   const fpPercEfetivo = fpPerc ?? feePercPadrao;
   // custo por transação (opcional): sai do fee antes da divisão e fica com a PagSmile
@@ -189,6 +202,49 @@ export function EmitirFaturaForm({
     setRows(newRows);
   }
 
+  // Planilha de saldos: lê a data e o saldo de cada linha (cabeçalhos e colunas extras são ignorados).
+  // Só entram dias úteis dentro do período; fim de semana, feriado e datas fora do período são ignorados.
+  async function importaSaldos(file: File) {
+    setSAviso(null);
+    try {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const linhas = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      const aData = (v: any): string | null => {
+        if (typeof v === "number" && Number.isInteger(v) && v > 40000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);
+        const t = String(v ?? "").trim();
+        let m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+      };
+      const aNum = (v: any): number | null => {
+        if (typeof v === "number") return v;
+        const t = String(v ?? "").replace(/R\$|\s/g, "");
+        if (!/^-?[\d.,]+$/.test(t)) return null;
+        const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+        return Number.isFinite(n) ? n : null;
+      };
+      const novos: Record<string, number> = {};
+      let fora = 0, naoUteis = 0, lidos = 0;
+      for (const l of linhas) {
+        const i = l.findIndex(c => aData(c) !== null);
+        if (i < 0) continue;
+        const data = aData(l[i])!;
+        const saldo = l.slice(i + 1).map(aNum).find(n => n !== null);
+        if (saldo == null) continue;
+        lidos++;
+        if ((inicio && data < inicio) || (fim && data > fim)) { fora++; continue; }
+        if (!ehDiaUtil(data)) { naoUteis++; continue; }
+        novos[data] = saldo;
+      }
+      setSSaldos(prev => ({ ...prev, ...novos }));
+      setSAviso(`${lidos} linha(s) lidas, ${Object.keys(novos).length} saldo(s) aplicados${naoUteis ? `, ${naoUteis} em fim de semana/feriado ignorado(s)` : ""}${fora ? `, ${fora} fora do período ignorado(s)` : ""}.`);
+    } catch {
+      setSAviso("Não consegui ler a planilha. Use colunas de data e saldo (xlsx ou csv).");
+    }
+  }
+
   function updateRow(subId: string, field: keyof RowState, val: number) {
     setRows(prev => ({ ...prev, [subId]: { ...(prev[subId] ?? defaultRow), [field]: val } }));
   }
@@ -223,19 +279,24 @@ export function EmitirFaturaForm({
   const bTotal = bSubtotalRec + bSubtotalPag + bTotalOutras;
 
   const mens = client?.modelo === "mensalidade" ? calcMensalidade(faixas, numContas) : null;
-  const totalFaturado = isFeePerc ? fpFee : isCombo ? comboBruto : client?.modelo === "mensalidade" ? (mens?.val ?? 0) : isBets ? bTotal : feeIn + feeOut;
+  const totalFaturado = isSaldos ? (sRes?.bruta ?? 0) : isFeePerc ? fpFee : isCombo ? comboBruto : client?.modelo === "mensalidade" ? (mens?.val ?? 0) : isBets ? bTotal : feeIn + feeOut;
   // base do desconto: o valor cobrado do cliente (no combo, o total da fatura; em fee % não há desconto)
-  const baseDesconto = isFeePerc ? 0 : isCombo ? comboBruto : totalFaturado;
-  const descontoVal = isFeePerc ? 0 : descontoModo === "perc" ? round2(baseDesconto * (descontoPercIn / 100)) : round2(Math.min(Math.max(descontoValIn, 0), baseDesconto));
-  const descontoPerc = isFeePerc ? 0 : descontoModo === "perc" ? descontoPercIn : baseDesconto > 0 ? round2((descontoVal / baseDesconto) * 100) : 0;
-  const totalRepasse = isFeePerc ? fpRepasse : isCombo ? comboRepasse : (client?.modelo === "mensalidade" || isBets) ? 0 : repasseIn + repasseOut;
+  const baseDesconto = isFeePerc || isSaldos ? 0 : isCombo ? comboBruto : totalFaturado;
+  const descontoVal = isFeePerc || isSaldos ? 0 : descontoModo === "perc" ? round2(baseDesconto * (descontoPercIn / 100)) : round2(Math.min(Math.max(descontoValIn, 0), baseDesconto));
+  const descontoPerc = isFeePerc || isSaldos ? 0 : descontoModo === "perc" ? descontoPercIn : baseDesconto > 0 ? round2((descontoVal / baseDesconto) * 100) : 0;
+  const totalRepasse = isSaldos ? (sRes?.cliente ?? 0) : isFeePerc ? fpRepasse : isCombo ? comboRepasse : (client?.modelo === "mensalidade" || isBets) ? 0 : repasseIn + repasseOut;
   // total = receita liquida da PagSmile (fee), descontando o repasse que sera devolvido ao cliente.
   // No combo o cliente paga o valor cheio e o repasse ao parceiro sai à parte, então total = valor da fatura.
-  const total = isCombo ? round2(comboBruto - descontoVal) : totalFaturado - descontoVal - totalRepasse;
+  const total = isSaldos ? (sRes?.pagsmile ?? 0) : isCombo ? round2(comboBruto - descontoVal) : totalFaturado - descontoVal - totalRepasse;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!clientId || !companyId || !competencia) { setError("Selecione o merchant, empresa e competência."); return; }
+    if (isSaldos) {
+      if (!inicio || !fim || inicio > fim) { setError("Informe o período (início e fim)."); return; }
+      if (!(sCdi > 0)) { setError("Informe o CDI diário do período."); return; }
+      if (sSemSaldo.length > 0) { setError(`Faltam saldos em ${sSemSaldo.length} dia(s) útil(eis): ${sSemSaldo.slice(0, 5).map(d => d.split("-").reverse().join("/")).join(", ")}${sSemSaldo.length > 5 ? "…" : ""}`); return; }
+    }
     if (total <= 0 && totalRepasse <= 0) { setError("Valor calculado zerado. Verifique as quantidades."); return; }
     setError(null);
 
@@ -296,13 +357,13 @@ export function EmitirFaturaForm({
         modelo: client?.modelo ?? "transacao",
         qtd_in: isCombo ? cPixIn + cTedIn : hasSubcontas ? aggQtdIn : qtdIn,
         qtd_out: isCombo ? cPixOut + cTedOut : hasSubcontas ? aggQtdOut : qtdOut,
-        fee_in: isFeePerc ? fpFee : isCombo ? comboBruto : feeIn, fee_out: isCombo || isFeePerc ? 0 : feeOut,
-        repasse_in: isFeePerc ? fpRepasse : isCombo ? comboRepasse : repasseIn, repasse_out: isCombo || isFeePerc ? 0 : repasseOut,
+        fee_in: isSaldos ? totalFaturado : isFeePerc ? fpFee : isCombo ? comboBruto : feeIn, fee_out: isCombo || isFeePerc || isSaldos ? 0 : feeOut,
+        repasse_in: isSaldos ? totalRepasse : isFeePerc ? fpRepasse : isCombo ? comboRepasse : repasseIn, repasse_out: isCombo || isFeePerc || isSaldos ? 0 : repasseOut,
         num_contas: numContas, faixa_mens: mens?.faixa,
         total_faturado: totalFaturado, desconto_perc: descontoPerc, desconto_val: descontoVal,
         total_repasse: totalRepasse, total,
         obs: obs || undefined, data_vencimento: venc || undefined, data_repasse: dataRepasse || undefined,
-        subcontas_detalhe: isFeePerc ? { fee_perc: { fee: fpFee, perc: fpPercEfetivo, repasse: fpRepasse, ...(fpCustoTx > 0 ? { qtd: fpQtd, custo_tx: fpCustoTx, custo: fpCusto, base: fpBase } : {}),
+        subcontas_detalhe: isSaldos && sRes ? { saldos: { cdi: sCdi, perc_cdi: sPercCdi, perc: sPerc, saldo_atual: sRes.saldoAtual, bruta: sRes.bruta, cliente: sRes.cliente, pagsmile: sRes.pagsmile, dias: sRes.dias } } : isFeePerc ? { fee_perc: { fee: fpFee, perc: fpPercEfetivo, repasse: fpRepasse, ...(fpCustoTx > 0 ? { qtd: fpQtd, custo_tx: fpCustoTx, custo: fpCusto, base: fpBase } : {}),
           ...(fpPorConta ? { contas: fpContas.filter(c => (fpRows[c.id]?.fee ?? 0) > 0 || (fpRows[c.id]?.qtd ?? 0) > 0).map(c => ({ id: c.id, razao: c.razao, num_conta: c.num_conta, fee: fpRows[c.id]?.fee ?? 0, qtd: fpRows[c.id]?.qtd ?? 0, ...(percDaConta(c.id) !== fpPercEfetivo ? { perc: percDaConta(c.id) } : {}) })) } : {}) } } : comboDetalhe ?? betsDetalhe ?? subcontasDetalhe,
       });
       if (res.error) { setError(res.error); return; }
@@ -617,6 +678,48 @@ export function EmitirFaturaForm({
             </div>
           )}
 
+          {isSaldos && (
+            <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-5 space-y-4">
+              <h3 className="font-semibold text-ps-ink text-sm border-b border-ps-navy/5 pb-3">Remuneração de saldos</h3>
+              <p className="text-xs text-ps-muted">
+                Informe o período acima, o CDI diário e o saldo de fim de dia de cada dia útil. O CDI não conta em fim de semana nem feriado.
+                O cliente recebe {sPerc}% da remuneração ({sPercCdi}% do CDI).
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div><label className={labelCls}>CDI diário do período (% ao dia)</label>
+                  <input type="number" step="any" min="0" value={sCdi || ""} placeholder="0,0507880035" onChange={e => setSCdi(Number(e.target.value))} className={inputCls} /></div>
+                <div><label className={labelCls}>Planilha de saldos (xlsx/csv: data e saldo)</label>
+                  <input type="file" accept=".xlsx,.xls,.csv" onChange={e => { const f = e.target.files?.[0]; if (f) importaSaldos(f); e.target.value = ""; }} className={inputCls} /></div>
+                <div><label className={labelCls}>Mesmo saldo em todos os dias</label>
+                  <div className="flex gap-2">
+                    <input type="number" step="0.01" min="0" value={sSaldoUnico || ""} onChange={e => setSSaldoUnico(Number(e.target.value))} className={inputCls} />
+                    <button type="button" onClick={() => setSSaldos(Object.fromEntries(sDias.map(d => [d, sSaldoUnico])))} className="px-3 text-xs font-medium rounded-ps-sm border border-ps-navy/15 bg-white hover:bg-ps-bg-2 whitespace-nowrap">Aplicar</button>
+                  </div></div>
+              </div>
+              {sAviso && <p className="text-xs text-ps-muted">{sAviso}</p>}
+              {sDias.length === 0 ? (
+                <p className="text-xs text-ps-muted">Defina início e fim do período para listar os dias úteis.</p>
+              ) : (
+                <div className="overflow-x-auto border border-ps-navy/10 rounded-ps-sm max-h-96 overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0"><tr className="bg-ps-navy/5 text-left"><th className="px-3 py-2 w-12">Dia</th><th className="px-3 py-2 w-28">Data</th><th className="px-3 py-2">Saldo em conta (R$)</th><th className="px-3 py-2 w-32 text-right">Remuneração</th></tr></thead>
+                    <tbody>
+                      {sRes?.dias.map((d, k) => (
+                        <tr key={d.data} className="border-t border-ps-navy/5">
+                          <td className="px-3 py-1.5 text-ps-muted">{k + 1}</td>
+                          <td className="px-3 py-1.5">{d.data.split("-").reverse().join("/")}</td>
+                          <td className="px-3 py-1.5"><input type="number" step="0.01" min="0" value={sSaldos[d.data] ?? ""} onChange={e => setSSaldos(prev => ({ ...prev, [d.data]: Number(e.target.value) }))} className={`${inputSmCls} ${sSemSaldo.includes(d.data) ? "border-red-300" : ""}`} /></td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{fmt(d.rem)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {sDias.length > 0 && sSemSaldo.length > 0 && <p className="text-xs text-red-600">{sSemSaldo.length} dia(s) útil(eis) sem saldo.</p>}
+            </div>
+          )}
+
           {isFeePerc && (
             <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-5 space-y-4">
               <h3 className="font-semibold text-ps-ink text-sm border-b border-ps-navy/5 pb-3">Fee e divisão</h3>
@@ -793,6 +896,12 @@ export function EmitirFaturaForm({
                     <div className="flex justify-between text-sm"><span className="text-white/70">Fee OUT ({qtdOut} tx)</span><span>{fmt(feeOut)}</span></div>
                     <div className="flex justify-between text-sm"><span className="text-white/70">Repasse IN</span><span className="text-red-300">−{fmt(repasseIn)}</span></div>
                     <div className="flex justify-between text-sm"><span className="text-white/70">Repasse OUT</span><span className="text-red-300">−{fmt(repasseOut)}</span></div>
+                  </>
+                )}
+                {isSaldos && sRes && (
+                  <>
+                    <div className="flex justify-between text-sm"><span className="text-white/70">Remuneração total ({sDias.length} dias úteis)</span><span>{fmt(sRes.bruta)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-white/70">Parte do cliente ({sPerc}%)</span><span className="text-red-300">−{fmt(sRes.cliente)}</span></div>
                   </>
                 )}
                 {isFeePerc && (
