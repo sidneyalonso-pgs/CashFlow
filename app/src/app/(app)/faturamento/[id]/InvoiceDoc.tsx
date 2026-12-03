@@ -764,6 +764,8 @@ export function InvoiceDocument({ inv, via }: { inv: any; via?: string }) {
 export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
   const d = inv.subcontas_detalhe?.saldos ?? {};
   const dias: Array<{ data: string; saldo: number; rem: number }> = Array.isArray(d.dias) ? d.dias : [];
+  // cliente com várias contas (ex.: Netlolo): uma linha de remuneração por conta, em vez do saldo dia a dia
+  const contas: Array<{ conta: string; nome: string; dias: number; saldo_atual: number; rem: number }> | null = Array.isArray(d.contas) ? d.contas : null;
   const remCliente = Number(d.cliente ?? inv.total_repasse ?? 0);
   const saldoAtual = Number(d.saldo_atual ?? (dias.length ? dias[dias.length - 1].saldo : 0));
   const periodo = inv.inicio && inv.fim ? `${fmtDate(inv.inicio)} a ${fmtDate(inv.fim)}` : "—";
@@ -813,6 +815,36 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
         </div>
       </div>
       <div className="px-10 py-6">
+        {contas ? (
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr style={{ background: navy, color: "#fff" }}>
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide w-12">#</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide">Conta</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide">Razão social</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Dias</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Saldo atual</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contas.map((c, i) => (
+                <tr key={c.conta} style={{ background: i % 2 ? "#F6F8FB" : "#fff", borderBottom: "1px solid #E8EDF3" }}>
+                  <td className="px-4 py-2" style={{ color: "#8795A8" }}>{i + 1}</td>
+                  <td className="px-4 py-2 tabular-nums" style={{ color: navy }}>{c.conta}</td>
+                  <td className="px-4 py-2" style={{ color: navy }}>{c.nome}</td>
+                  <td className="px-4 py-2 text-right tabular-nums" style={{ color: "#8795A8" }}>{c.dias}</td>
+                  <td className="px-4 py-2 text-right tabular-nums" style={{ color: navy }}>{N(Number(c.saldo_atual))}</td>
+                  <td className="px-4 py-2 text-right tabular-nums font-semibold" style={{ color: verde }}>{N(Number(c.rem))}</td>
+                </tr>
+              ))}
+              <tr style={{ background: "#E9F8F1" }}>
+                <td className="px-4 py-3 font-bold uppercase text-xs" colSpan={5} style={{ color: navy }}>Total do período ({contas.length} contas)</td>
+                <td className="px-4 py-3 text-right tabular-nums font-bold" style={{ color: verde }}>{N(remCliente)}</td>
+              </tr>
+            </tbody>
+          </table>
+        ) : (
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr style={{ background: navy, color: "#fff" }}>
@@ -837,6 +869,7 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
             </tr>
           </tbody>
         </table>
+        )}
         {inv.obs && <p className="mt-4 text-xs" style={{ color: "#8795A8" }}>{inv.obs}</p>}
       </div>
       <p className="text-center text-xs px-10 py-4 border-t" style={{ color: "#8795A8", borderColor: "#E8EDF3" }}>

@@ -83,3 +83,34 @@ export function calculaRemuneracaoSaldos(dias: DiaSaldo[], cdiDiario: number, pe
     saldoAtual: ordenados.length ? ordenados[ordenados.length - 1].saldo : 0,
   };
 }
+
+export type ContaSaldos = { conta: string; nome: string; dias: DiaSaldo[] };
+export type LinhaConta = { conta: string; nome: string; dias: number; saldo_atual: number; rem: number };
+
+/**
+ * Remuneração por conta (um cliente com várias contas, como a Netlolo): cada conta rende o CDI sobre o saldo
+ * dos seus dias úteis. O total é arredondado uma vez só; as linhas por conta são arredondadas e os centavos que
+ * sobram ou faltam vão para as contas com maior resto, para a soma das linhas ser igual ao total.
+ */
+export function calculaRemuneracaoPorConta(contas: ContaSaldos[], cdiDiario: number, percCdi: number, percCliente: number) {
+  const taxa = (cdiDiario / 100) * (percCdi / 100);
+  const brutas = contas.map((c) => c.dias.reduce((s, d) => s + d.saldo * taxa, 0));
+  const bruta = round2(brutas.reduce((s, x) => s + x, 0));
+  const clientes = brutas.map((x) => x * (percCliente / 100));
+  const cliente = round2(clientes.reduce((s, x) => s + x, 0));
+  const base = clientes.map((x) => Math.floor(x * 100 + 1e-9));
+  let faltam = Math.round(cliente * 100) - base.reduce((s, x) => s + x, 0);
+  const ordem = clientes.map((x, i) => ({ i, resto: x * 100 - base[i] })).sort((a, b) => b.resto - a.resto);
+  for (let k = 0; faltam > 0 && k < ordem.length; k++, faltam--) base[ordem[k].i] += 1;
+  const linhas: LinhaConta[] = contas.map((c, i) => {
+    const ord = [...c.dias].sort((a, b) => a.data.localeCompare(b.data));
+    return { conta: c.conta, nome: c.nome, dias: ord.length, saldo_atual: ord.length ? ord[ord.length - 1].saldo : 0, rem: base[i] / 100 };
+  });
+  return {
+    contas: linhas.sort((a, b) => b.rem - a.rem || a.conta.localeCompare(b.conta)),
+    bruta,
+    cliente,
+    pagsmile: round2(bruta - cliente),
+    saldoAtual: round2(linhas.reduce((s, l) => s + l.saldo_atual, 0)),
+  };
+}
