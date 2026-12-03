@@ -765,7 +765,7 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
   const d = inv.subcontas_detalhe?.saldos ?? {};
   const dias: Array<{ data: string; saldo: number; rem: number }> = Array.isArray(d.dias) ? d.dias : [];
   // cliente com várias contas (ex.: Netlolo): uma linha de remuneração por conta, em vez do saldo dia a dia
-  const contas: Array<{ conta: string; nome: string; dias: number; saldo_atual: number; rem: number }> | null = Array.isArray(d.contas) ? d.contas : null;
+  const contas: Array<{ conta: string; nome: string; dias: number; saldo_atual: number; rem: number; rem_total?: number }> | null = Array.isArray(d.contas) ? d.contas : null;
   const remCliente = Number(d.cliente ?? inv.total_repasse ?? 0);
   const saldoAtual = Number(d.saldo_atual ?? (dias.length ? dias[dias.length - 1].saldo : 0));
   const periodo = inv.inicio && inv.fim ? `${fmtDate(inv.inicio)} a ${fmtDate(inv.fim)}` : "—";
@@ -806,11 +806,11 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
           <p className="font-semibold text-sm">{periodo}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>Saldo atual</p>
-          <p className="font-semibold text-sm tabular-nums">{N(saldoAtual)}</p>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>{contas ? "Remuneração" : "Saldo atual"}</p>
+          <p className="font-semibold text-sm tabular-nums">{N(contas ? Number(d.bruta ?? 0) : saldoAtual)}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>Remuneração cliente</p>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>{contas ? "Remuneração (Cliente)" : "Remuneração cliente"}</p>
           <p className="font-semibold text-sm tabular-nums" style={{ color: "#2FD3A0" }}>{N(remCliente)}</p>
         </div>
       </div>
@@ -823,8 +823,8 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
                 <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide">Conta</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide">Razão social</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Dias</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Saldo atual</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração (Cliente)</th>
               </tr>
             </thead>
             <tbody>
@@ -834,12 +834,13 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
                   <td className="px-4 py-2 tabular-nums" style={{ color: navy }}>{c.conta}</td>
                   <td className="px-4 py-2" style={{ color: navy }}>{c.nome}</td>
                   <td className="px-4 py-2 text-right tabular-nums" style={{ color: "#8795A8" }}>{c.dias}</td>
-                  <td className="px-4 py-2 text-right tabular-nums" style={{ color: navy }}>{N(Number(c.saldo_atual))}</td>
+                  <td className="px-4 py-2 text-right tabular-nums" style={{ color: navy }}>{N(Number(c.rem_total ?? 0))}</td>
                   <td className="px-4 py-2 text-right tabular-nums font-semibold" style={{ color: verde }}>{N(Number(c.rem))}</td>
                 </tr>
               ))}
               <tr style={{ background: "#E9F8F1" }}>
-                <td className="px-4 py-3 font-bold uppercase text-xs" colSpan={5} style={{ color: navy }}>Total do período ({contas.length} contas)</td>
+                <td className="px-4 py-3 font-bold uppercase text-xs" colSpan={3} style={{ color: navy }}>Total do período ({contas.length} contas)</td>
+                <td className="px-4 py-3 text-right tabular-nums font-bold" style={{ color: navy }}>{N(Number(d.bruta ?? 0))}</td>
                 <td className="px-4 py-3 text-right tabular-nums font-bold" style={{ color: verde }}>{N(remCliente)}</td>
               </tr>
             </tbody>
