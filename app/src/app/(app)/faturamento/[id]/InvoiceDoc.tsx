@@ -765,6 +765,7 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
   const d = inv.subcontas_detalhe?.saldos ?? {};
   const dias: Array<{ data: string; saldo: number; rem: number }> = Array.isArray(d.dias) ? d.dias : [];
   // cliente com várias contas (ex.: Netlolo): uma linha de remuneração por conta, em vez do saldo dia a dia
+  const nomeCurto = (() => { const p = String(client?.razao ?? "").replace(/s*-s*(CONTAs+S+|FLOAT)s*$/i, "").trim().split(/s+/)[0] ?? ""; return p ? p.charAt(0) + p.slice(1).toLowerCase() : "Cliente"; })();
   const contas: Array<{ conta: string; nome: string; dias: number; saldo_atual: number; rem: number; rem_total?: number }> | null = Array.isArray(d.contas) ? d.contas : null;
   const remCliente = Number(d.cliente ?? inv.total_repasse ?? 0);
   const saldoAtual = Number(d.saldo_atual ?? (dias.length ? dias[dias.length - 1].saldo : 0));
@@ -810,7 +811,7 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
           <p className="font-semibold text-sm tabular-nums">{N(contas ? Number(d.bruta ?? 0) : saldoAtual)}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>{contas ? "Remuneração (Cliente)" : "Remuneração cliente"}</p>
+          <p className="text-[10px] uppercase tracking-widest" style={{ color: "#9FB0C3" }}>{contas ? `Remuneração (${nomeCurto})` : "Remuneração cliente"}</p>
           <p className="font-semibold text-sm tabular-nums" style={{ color: "#2FD3A0" }}>{N(remCliente)}</p>
         </div>
       </div>
@@ -824,7 +825,7 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
                 <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wide">Razão social</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Dias</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração (Cliente)</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wide">Remuneração ({nomeCurto})</th>
               </tr>
             </thead>
             <tbody>
