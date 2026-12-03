@@ -75,6 +75,7 @@ function MerchantForm({ initial, onSaved, onCancel }: {
   const isSaldos = modelo === "saldos";
   const [saldosPerc, setSaldosPerc] = useState<number>(Number((initial?.faixas_mens as any)?.perc_repasse ?? 50));
   const [saldosPercCdi, setSaldosPercCdi] = useState<number>(Number((initial?.faixas_mens as any)?.perc_cdi ?? 100));
+  const [saldosCdi, setSaldosCdi] = useState<number>(Number((initial?.faixas_mens as any)?.cdi_diario ?? 0));
   const [feePerc, setFeePerc] = useState<number>(Number((initial?.faixas_mens as any)?.perc_repasse ?? 0));
   const [feeCusto, setFeeCusto] = useState<number>(Number((initial?.faixas_mens as any)?.custo_tx ?? 0));
 
@@ -89,7 +90,7 @@ function MerchantForm({ initial, onSaved, onCancel }: {
       modelo, in_tipo: inTipo, in_val: parseFloat(g("in_val") || "0"),
       out_tipo: outTipo, out_val: parseFloat(g("out_val") || "0"),
       rep_in: parseFloat(g("rep_in") || "0"), rep_out: parseFloat(g("rep_out") || "0"),
-      faixas_mens: isMens ? faixas : isCombo ? combo : isSaldos ? { perc_repasse: saldosPerc, perc_cdi: saldosPercCdi } : isFeePerc ? { perc_repasse: feePerc, ...(feeCusto > 0 ? { custo_tx: feeCusto } : {}), ...((initial?.faixas_mens as any)?.perc_contas ? { perc_contas: (initial!.faixas_mens as any).perc_contas } : {}) } : undefined,
+      faixas_mens: isMens ? faixas : isCombo ? combo : isSaldos ? { perc_repasse: saldosPerc, perc_cdi: saldosPercCdi, ...(saldosCdi > 0 ? { cdi_diario: saldosCdi } : {}) } : isFeePerc ? { perc_repasse: feePerc, ...(feeCusto > 0 ? { custo_tx: feeCusto } : {}), ...((initial?.faixas_mens as any)?.perc_contas ? { perc_contas: (initial!.faixas_mens as any).perc_contas } : {}) } : undefined,
       // vazio = null: a base de tarifas assume o próprio merchant como introducer e infere a frequência
       introducer_nome: g("introducer_nome") || undefined, introducer_cnpj: g("introducer_cnpj") || undefined,
       frequencia: g("frequencia") || undefined,
@@ -178,7 +179,9 @@ function MerchantForm({ initial, onSaved, onCancel }: {
           <input type="number" step="any" min="0" max="100" value={saldosPerc} onChange={e => setSaldosPerc(Number(e.target.value))} className={inputCls} />
           <label className={labelCls}>% do CDI sobre o saldo</label>
           <input type="number" step="any" min="0" value={saldosPercCdi} onChange={e => setSaldosPercCdi(Number(e.target.value))} className={inputCls} />
-          <p className="text-xs text-ps-muted">A cada fatura você informa o CDI diário do período e os saldos de fim de dia (por planilha ou digitando). O CDI conta só em dia útil. O que o cliente recebe vira o repasse; a parte da PagSmile já está na receita de CCME, então a fatura não gera receita.</p>
+          <label className={labelCls}>CDI diário (% ao dia) — fixo até você alterar</label>
+          <input type="number" step="any" min="0" value={saldosCdi || ""} placeholder="0,0507880035" onChange={e => setSaldosCdi(Number(e.target.value))} className={inputCls} />
+          <p className="text-xs text-ps-muted">A cada fatura você informa só os saldos de fim de dia (por planilha ou digitando); o CDI diário fica fixo aqui até ser alterado (na emissão, "Salvar como padrão" atualiza todos os clientes desse modelo). O CDI conta só em dia útil. O que o cliente recebe vira o repasse; a parte da PagSmile já está na receita de CCME, então a fatura não gera receita.</p>
           <input name="in_val" type="hidden" defaultValue="0" />
           <input name="out_val" type="hidden" defaultValue="0" />
           <input name="rep_in" type="hidden" defaultValue="0" />

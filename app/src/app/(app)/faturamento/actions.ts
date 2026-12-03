@@ -146,6 +146,22 @@ export async function updateBillingClient(id: string, data: {
   return { error: null };
 }
 
+/** CDI diário (% ao dia) usado na remuneração de saldos: vale para todos os clientes desse modelo até ser alterado. */
+export async function atualizaCdiSaldos(cdi: number) {
+  if (!(cdi > 0)) return { error: "CDI inválido", atualizados: 0 };
+  const supabase = createClient();
+  const { data: clientes, error } = await supabase.from("billing_clients").select("id, faixas_mens").eq("modelo", "saldos");
+  if (error) return { error: error.message, atualizados: 0 };
+  for (const c of clientes ?? []) {
+    const f = c.faixas_mens && !Array.isArray(c.faixas_mens) ? c.faixas_mens : {};
+    const { error: e } = await supabase.from("billing_clients").update({ faixas_mens: { ...f, cdi_diario: cdi } }).eq("id", c.id);
+    if (e) return { error: e.message, atualizados: 0 };
+  }
+  revalidatePath("/faturamento/clientes");
+  revalidatePath("/faturamento/emitir");
+  return { error: null, atualizados: clientes?.length ?? 0 };
+}
+
 export async function deleteBillingClient(id: string) {
   const supabase = createClient();
   const { error } = await supabase.from("billing_clients").delete().eq("id", id);

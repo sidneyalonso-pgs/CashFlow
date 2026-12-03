@@ -1,11 +1,11 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { emitirFatura } from "../actions";
+import { emitirFatura, atualizaCdiSaldos } from "../actions";
 import { calculaRemuneracaoSaldos, diasUteis, ehDiaUtil } from "@/lib/calculations/remuneracaoSaldos";
 
 type Client = {
-  id: string; razao: string; modelo: string;
+  id: string; razao: string; cnpj?: string | null; num_conta?: string | null; modelo: string;
   in_tipo: string; in_val: number; out_tipo: string; out_val: number;
   rep_in: number; rep_out: number; faixas_mens: any;
 };
@@ -188,6 +188,11 @@ export function EmitirFaturaForm({
     const c = clients.find(x => x.id === id);
     if (c?.modelo === "mensalidade") setNumContas(subcontaCounts[id] ?? 0);
     if (c?.modelo === "combo") setCSubAtivas(subcontasAtivas[id] ?? 0);
+    if (c?.modelo === "saldos") {
+      setSCdi(Number((c.faixas_mens as any)?.cdi_diario ?? 0));
+      setSSaldos({});
+      setSAviso(null);
+    }
     setFpPerc(null);
     // init subconta rows
     const subs = subcontasMap[id] ?? [];
@@ -202,7 +207,8 @@ export function EmitirFaturaForm({
     setRows(newRows);
   }
 
-  // Planilha de saldos: lê a data e o saldo de cada linha (cabeçalhos e colunas extras são ignorados).
+  // Planilha de saldos: usa o cabeçalho (Data/Date, Saldo/Closing, Conta/Account, Nome/Name) quando existe.
+  // Se a planilha traz várias contas, só entram as linhas do cliente (pelo nome ou pelo número da conta).
   // Só entram dias úteis dentro do período; fim de semana, feriado e datas fora do período são ignorados.
   async function importaSaldos(file: File) {
     setSAviso(null);
@@ -225,21 +231,38 @@ export function EmitirFaturaForm({
         const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
         return Number.isFinite(n) ? n : null;
       };
+      const norm = (t: any) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const digitos = (t: any) => String(t ?? "").replace(/\D/g, "");
+      const cab = (linhas[0] ?? []).map(norm);
+      const col = (re: RegExp) => cab.findIndex(c => re.test(c));
+      const cData = col(/^(data|date)/), cSaldo = col(/(saldo|closing|balance)/), cConta = col(/(conta|account)/), cNome = col(/(nome|name|razao)/);
+      const temCab = cData >= 0 && cSaldo >= 0;
+      const nomeCli = norm(client?.razao), contaCli = digitos(client?.num_conta);
+      const doCliente = (l: any[]) => {
+        if (!temCab || (cConta < 0 && cNome < 0)) return true;
+        if (cNome >= 0 && nomeCli && norm(l[cNome]) === nomeCli) return true;
+        const conta = cConta >= 0 ? digitos(l[cConta]) : "";
+        return !!conta && !!contaCli && (contaCli === conta || contaCli.startsWith(conta) || conta.startsWith(contaCli));
+      };
       const novos: Record<string, number> = {};
-      let fora = 0, naoUteis = 0, lidos = 0;
-      for (const l of linhas) {
-        const i = l.findIndex(c => aData(c) !== null);
-        if (i < 0) continue;
-        const data = aData(l[i])!;
-        const saldo = l.slice(i + 1).map(aNum).find(n => n !== null);
+      let fora = 0, naoUteis = 0, lidos = 0, deOutros = 0;
+      for (const l of linhas.slice(temCab ? 1 : 0)) {
+        const data = temCab ? aData(l[cData]) : (() => { const i = l.findIndex(c => aData(c) !== null); return i < 0 ? null : aData(l[i]); })();
+        if (!data) continue;
+        const saldo = temCab ? aNum(l[cSaldo]) : (() => { const i = l.findIndex(c => aData(c) !== null); return l.slice(i + 1).map(aNum).find(n => n !== null) ?? null; })();
         if (saldo == null) continue;
+        if (!doCliente(l)) { deOutros++; continue; }
         lidos++;
         if ((inicio && data < inicio) || (fim && data > fim)) { fora++; continue; }
         if (!ehDiaUtil(data)) { naoUteis++; continue; }
         novos[data] = saldo;
       }
+      if (temCab && lidos === 0 && deOutros > 0) {
+        setSAviso(`Nenhuma linha do cliente na planilha (${deOutros} de outras contas ignoradas). Confira se o nome ou a conta do cliente no cadastro bate com o da planilha.`);
+        return;
+      }
       setSSaldos(prev => ({ ...prev, ...novos }));
-      setSAviso(`${lidos} linha(s) lidas, ${Object.keys(novos).length} saldo(s) aplicados${naoUteis ? `, ${naoUteis} em fim de semana/feriado ignorado(s)` : ""}${fora ? `, ${fora} fora do período ignorado(s)` : ""}.`);
+      setSAviso(`${lidos} linha(s) do cliente lidas, ${Object.keys(novos).length} saldo(s) de dia útil aplicados${naoUteis ? `, ${naoUteis} em fim de semana/feriado ignorado(s)` : ""}${fora ? `, ${fora} fora do período ignorado(s)` : ""}${deOutros ? `, ${deOutros} de outras contas ignorada(s)` : ""}.`);
     } catch {
       setSAviso("Não consegui ler a planilha. Use colunas de data e saldo (xlsx ou csv).");
     }
@@ -687,7 +710,8 @@ export function EmitirFaturaForm({
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div><label className={labelCls}>CDI diário do período (% ao dia)</label>
-                  <input type="number" step="any" min="0" value={sCdi || ""} placeholder="0,0507880035" onChange={e => setSCdi(Number(e.target.value))} className={inputCls} /></div>
+                  <input type="number" step="any" min="0" value={sCdi || ""} placeholder="0,0507880035" onChange={e => setSCdi(Number(e.target.value))} className={inputCls} />
+                  <button type="button" onClick={async () => { const r = await atualizaCdiSaldos(sCdi); setSAviso(r.error ? `Não consegui salvar o CDI: ${r.error}` : `CDI de ${sCdi}% ao dia salvo como padrão para ${r.atualizados} cliente(s) de remuneração de saldos.`); }} className="mt-1 text-xs text-ps-green hover:underline">Salvar como padrão (fica fixo até alterar)</button></div>
                 <div><label className={labelCls}>Planilha de saldos (xlsx/csv: data e saldo)</label>
                   <input type="file" accept=".xlsx,.xls,.csv" onChange={e => { const f = e.target.files?.[0]; if (f) importaSaldos(f); e.target.value = ""; }} className={inputCls} /></div>
                 <div><label className={labelCls}>Mesmo saldo em todos os dias</label>
