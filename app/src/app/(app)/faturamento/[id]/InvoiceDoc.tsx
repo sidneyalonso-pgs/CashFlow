@@ -765,7 +765,7 @@ export function SaldosDoc({ inv, client }: { inv: any; client: any }) {
   const d = inv.subcontas_detalhe?.saldos ?? {};
   const dias: Array<{ data: string; saldo: number; rem: number }> = Array.isArray(d.dias) ? d.dias : [];
   // cliente com várias contas (ex.: Netlolo): uma linha de remuneração por conta, em vez do saldo dia a dia
-  const nomeCurto = (() => { const p = String(client?.razao ?? "").replace(/s*-s*(CONTAs+S+|FLOAT)s*$/i, "").trim().split(/s+/)[0] ?? ""; return p ? p.charAt(0) + p.slice(1).toLowerCase() : "Cliente"; })();
+  const nomeCurto = (() => { const p = String(client?.razao ?? "").replace(/\s*-\s*(CONTA\s+\S+|FLOAT)\s*$/i, "").trim().split(/\s+/)[0] ?? ""; return p ? p.charAt(0) + p.slice(1).toLowerCase() : "Cliente"; })();
   const contas: Array<{ conta: string; nome: string; dias: number; saldo_atual: number; rem: number; rem_total?: number }> | null = Array.isArray(d.contas) ? d.contas : null;
   const remCliente = Number(d.cliente ?? inv.total_repasse ?? 0);
   const saldoAtual = Number(d.saldo_atual ?? (dias.length ? dias[dias.length - 1].saldo : 0));
