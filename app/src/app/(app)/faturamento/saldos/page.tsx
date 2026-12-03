@@ -31,7 +31,7 @@ export default async function SaldosPage() {
   const ordenadas = [...linhas].sort((a, b) => a.empresa.localeCompare(b.empresa) || String(a.conta).localeCompare(String(b.conta)));
   const tot = (k: "total" | "cliente" | "pagsmile" | "saldo") => linhas.reduce((s, l) => s + l[k], 0);
   const cards: Array<[string, number]> = [
-    ["Saldo atual (soma)", tot("saldo")],
+    ["Saldo de fechamento (soma)", tot("saldo")],
     ["Rendimento total", tot("total")],
     ["Acumulado clientes", tot("cliente")],
     ["Acumulado PagSmile IP", tot("pagsmile")],
@@ -63,7 +63,7 @@ export default async function SaldosPage() {
             <tr>
               <th className="text-left px-4 py-3">Empresa</th>
               <th className="text-left px-4 py-3">Conta</th>
-              <th className="text-right px-4 py-3">Saldo atual</th>
+              <th className="text-right px-4 py-3">Saldo de fechamento</th>
               <th className="text-right px-4 py-3">Rendimento total</th>
               <th className="text-right px-4 py-3">Cliente</th>
               <th className="text-right px-4 py-3">PagSmile IP</th>

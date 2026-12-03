@@ -92,7 +92,7 @@ export default async function SaldoClientePage({ params, searchParams }: { param
         ))}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <Card l="Saldo atual" v={formatBRL(saldoAtual)} />
+        <Card l="Saldo de fechamento" v={formatBRL(saldoAtual)} />
         <Card l="Rendimento total" v={formatBRL(total)} cls="text-ps-green" />
         <Card l={`Acumulado ${primeiro} (${pct}%)`} v={formatBRL(cliente)} cls="text-blue-700" />
         <Card l={`Acumulado Pagsmile IP (${100 - pct}%)`} v={formatBRL(pagsmile)} cls="text-blue-700" />
@@ -136,7 +136,7 @@ export default async function SaldoClientePage({ params, searchParams }: { param
                   <th className="text-left px-4 py-3">Conta</th>
                   <th className="text-left px-4 py-3">Razão social</th>
                   <th className="text-right px-4 py-3">Dias</th>
-                  <th className="text-right px-4 py-3">Saldo atual</th>
+                  <th className="text-right px-4 py-3">Saldo de fechamento</th>
                   <th className="text-right px-4 py-3">Remuneração cliente</th>
                 </tr>
               </thead>
