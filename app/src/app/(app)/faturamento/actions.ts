@@ -71,7 +71,8 @@ async function criarLancamentosFatura(
   if (Number(fatura.total_repasse) > 0) {
     // payments.supplier_id é NOT NULL: reaproveita o fornecedor do cliente ou cria.
     // No combo de contas o repasse vai para o parceiro que indicou o cliente, não para o cliente.
-    const supplierName = fatura.modelo === "combo" ? (parceiroNome?.trim() || `Parceiro — ${clientName}`) : clientName;
+    // remuneração de saldos: o cliente pode ter uma fatura por conta ("... - CONTA 123"), mas o fornecedor do repasse é um só
+    const supplierName = fatura.modelo === "combo" ? (parceiroNome?.trim() || `Parceiro — ${clientName}`) : fatura.modelo === "saldos" ? clientName.replace(/\s*-\s*CONTA\s+\S+\s*$/i, "") : clientName;
     const { data: existingSupplier } = await supabase
       .from("suppliers").select("id").eq("legal_name", supplierName).limit(1).maybeSingle();
 
