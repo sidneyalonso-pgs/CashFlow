@@ -102,6 +102,9 @@ export function EmitirFaturaForm({
   const [sCdi, setSCdi] = useState(0);
   const [sSaldos, setSSaldos] = useState<Record<string, number>>({});
   const [sSaldoUnico, setSSaldoUnico] = useState(0);
+  // Repasse informado à mão (mensal + anual): quando preenchido, substitui a parte do cliente calculada pelo CDI
+  const [sRepMensal, setSRepMensal] = useState(0);
+  const [sRepAnual, setSRepAnual] = useState(0);
   const [sAviso, setSAviso] = useState<string | null>(null);
   const [cPixIn, setCPixIn] = useState(0);
   // Fee Pix já cobrado em outra fatura: não soma no total do cliente, mas continua na base do repasse ao parceiro
@@ -144,6 +147,9 @@ export function EmitirFaturaForm({
     : Math.round(fpBase * fpPercEfetivo) / 100;
   const cfg = (isCombo && client?.faixas_mens && !Array.isArray(client.faixas_mens) ? client.faixas_mens : {}) as any;
   const round2 = (n: number) => Math.round(n * 100) / 100;
+  const sRepManual = isSaldos && (sRepMensal > 0 || sRepAnual > 0);
+  const sCliente = sRes ? (sRepManual ? round2(sRepMensal + sRepAnual) : sRes.cliente) : 0;
+  const sPagsmile = sRes ? (sRepManual ? round2(sRes.bruta - sCliente) : sRes.pagsmile) : 0;
   const contasCombo = isCombo ? (subcontasMap[clientId] ?? []).filter(s => s.status === "ativa") : [];
   const comboPorConta = contasCombo.length > 0;
   const cc = (id: string) => cContas[id] ?? { pixIn: 0, pixOut: 0, jaCobrado: false };
@@ -191,6 +197,8 @@ export function EmitirFaturaForm({
     if (c?.modelo === "saldos") {
       setSCdi(Number((c.faixas_mens as any)?.cdi_diario ?? 0));
       setSSaldos({});
+      setSRepMensal(0);
+      setSRepAnual(0);
       setSAviso(null);
     }
     setFpPerc(null);
@@ -307,10 +315,10 @@ export function EmitirFaturaForm({
   const baseDesconto = isFeePerc || isSaldos ? 0 : isCombo ? comboBruto : totalFaturado;
   const descontoVal = isFeePerc || isSaldos ? 0 : descontoModo === "perc" ? round2(baseDesconto * (descontoPercIn / 100)) : round2(Math.min(Math.max(descontoValIn, 0), baseDesconto));
   const descontoPerc = isFeePerc || isSaldos ? 0 : descontoModo === "perc" ? descontoPercIn : baseDesconto > 0 ? round2((descontoVal / baseDesconto) * 100) : 0;
-  const totalRepasse = isSaldos ? (sRes?.cliente ?? 0) : isFeePerc ? fpRepasse : isCombo ? comboRepasse : (client?.modelo === "mensalidade" || isBets) ? 0 : repasseIn + repasseOut;
+  const totalRepasse = isSaldos ? sCliente : isFeePerc ? fpRepasse : isCombo ? comboRepasse : (client?.modelo === "mensalidade" || isBets) ? 0 : repasseIn + repasseOut;
   // total = receita liquida da PagSmile (fee), descontando o repasse que sera devolvido ao cliente.
   // No combo o cliente paga o valor cheio e o repasse ao parceiro sai à parte, então total = valor da fatura.
-  const total = isSaldos ? (sRes?.pagsmile ?? 0) : isCombo ? round2(comboBruto - descontoVal) : totalFaturado - descontoVal - totalRepasse;
+  const total = isSaldos ? sPagsmile : isCombo ? round2(comboBruto - descontoVal) : totalFaturado - descontoVal - totalRepasse;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -386,7 +394,7 @@ export function EmitirFaturaForm({
         total_faturado: totalFaturado, desconto_perc: descontoPerc, desconto_val: descontoVal,
         total_repasse: totalRepasse, total,
         obs: obs || undefined, data_vencimento: venc || undefined, data_repasse: dataRepasse || undefined,
-        subcontas_detalhe: isSaldos && sRes ? { saldos: { cdi: sCdi, perc_cdi: sPercCdi, perc: sPerc, saldo_atual: sRes.saldoAtual, bruta: sRes.bruta, cliente: sRes.cliente, pagsmile: sRes.pagsmile, dias: sRes.dias } } : isFeePerc ? { fee_perc: { fee: fpFee, perc: fpPercEfetivo, repasse: fpRepasse, ...(fpCustoTx > 0 ? { qtd: fpQtd, custo_tx: fpCustoTx, custo: fpCusto, base: fpBase } : {}),
+        subcontas_detalhe: isSaldos && sRes ? { saldos: { cdi: sCdi, perc_cdi: sPercCdi, perc: sPerc, saldo_atual: sRes.saldoAtual, bruta: sRes.bruta, cliente: sCliente, pagsmile: sPagsmile, ...(sRepManual ? { rep_mensal: sRepMensal, rep_anual: sRepAnual } : {}), dias: sRes.dias } } : isFeePerc ? { fee_perc: { fee: fpFee, perc: fpPercEfetivo, repasse: fpRepasse, ...(fpCustoTx > 0 ? { qtd: fpQtd, custo_tx: fpCustoTx, custo: fpCusto, base: fpBase } : {}),
           ...(fpPorConta ? { contas: fpContas.filter(c => (fpRows[c.id]?.fee ?? 0) > 0 || (fpRows[c.id]?.qtd ?? 0) > 0).map(c => ({ id: c.id, razao: c.razao, num_conta: c.num_conta, fee: fpRows[c.id]?.fee ?? 0, qtd: fpRows[c.id]?.qtd ?? 0, ...(percDaConta(c.id) !== fpPercEfetivo ? { perc: percDaConta(c.id) } : {}) })) } : {}) } } : comboDetalhe ?? betsDetalhe ?? subcontasDetalhe,
       });
       if (res.error) { setError(res.error); return; }
@@ -720,6 +728,13 @@ export function EmitirFaturaForm({
                     <button type="button" onClick={() => setSSaldos(Object.fromEntries(sDias.map(d => [d, sSaldoUnico])))} className="px-3 text-xs font-medium rounded-ps-sm border border-ps-navy/15 bg-white hover:bg-ps-bg-2 whitespace-nowrap">Aplicar</button>
                   </div></div>
               </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div><label className={labelCls}>Repasse mensal (R$)</label>
+                  <input type="number" step="0.01" min="0" value={sRepMensal || ""} onChange={e => setSRepMensal(Number(e.target.value))} className={inputCls} /></div>
+                <div><label className={labelCls}>Repasse anual (R$)</label>
+                  <input type="number" step="0.01" min="0" value={sRepAnual || ""} onChange={e => setSRepAnual(Number(e.target.value))} className={inputCls} /></div>
+                <p className="text-xs text-ps-muted self-end">Opcional. Preenchendo, o repasse ao cliente passa a ser mensal + anual, no lugar de {sPerc}% da remuneração.</p>
+              </div>
               {sAviso && <p className="text-xs text-ps-muted">{sAviso}</p>}
               {sDias.length === 0 ? (
                 <p className="text-xs text-ps-muted">Defina início e fim do período para listar os dias úteis.</p>
@@ -925,7 +940,7 @@ export function EmitirFaturaForm({
                 {isSaldos && sRes && (
                   <>
                     <div className="flex justify-between text-sm"><span className="text-white/70">Remuneração total ({sDias.length} dias úteis)</span><span>{fmt(sRes.bruta)}</span></div>
-                    <div className="flex justify-between text-sm"><span className="text-white/70">Parte do cliente ({sPerc}%)</span><span className="text-red-300">−{fmt(sRes.cliente)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-white/70">{sRepManual ? "Repasse ao cliente (mensal + anual)" : `Parte do cliente (${sPerc}%)`}</span><span className="text-red-300">−{fmt(sCliente)}</span></div>
                   </>
                 )}
                 {isFeePerc && (
