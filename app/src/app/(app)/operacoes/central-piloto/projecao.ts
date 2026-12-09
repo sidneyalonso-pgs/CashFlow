@@ -1,5 +1,6 @@
 import {
   COMPONENTES,
+  DIAS_FORA_DA_PROJECAO,
   mediasDaProjecao,
   proximoDia,
   proximoDiaUtil,
@@ -71,7 +72,7 @@ export async function planejarProjecao(
   if (fimMes < hoje) return null; // mês já passou: nada a provisionar
 
   // 12 últimas: dão pelo menos 5 dias úteis mesmo com fins de semana no meio
-  const ultimas = await ultimasApuracoes(supabase, companyId, 12);
+  const ultimas = (await ultimasApuracoes(supabase, companyId, 13)).filter((a) => !DIAS_FORA_DA_PROJECAO.includes(a.data));
   if (ultimas.length === 0) return null;
 
   const { data: doMes } = await supabase

@@ -86,6 +86,9 @@ export const SO_DIA_UTIL: readonly CompKey[] = ["rem_spi", "rem_ccme"];
  * Fees: média das 3 últimas apurações. SPI e CCME: média das 3 últimas apurações com valor.
  */
 export const DIAS_MEDIA_PROJECAO = 3;
+
+/** Dias de referência lançados normalmente, mas que ficam fora da média da projeção (valor atípico). */
+export const DIAS_FORA_DA_PROJECAO: string[] = ["2026-12-05"];
 export function mediasDaProjecao(
   apuracoes: Array<Partial<Record<CompKey, number | null | undefined>> & { data: string }>
 ): Record<CompKey, number> {
