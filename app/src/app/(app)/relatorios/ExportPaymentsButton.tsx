@@ -43,7 +43,7 @@ export function ExportPaymentsButton({
     let query = supabase
       .from("payments")
       .select(
-        "description, gross_amount, paid_amount, due_date, effective_payment_date, status, cost_type, fixed_variable, recurring, companies(legal_name, trade_name), suppliers(legal_name, dre_classification), categories(name), cost_centers(name), bank_accounts:paying_bank_account_id(nickname, bank_name)"
+        "description, document_number, competence_date, gross_amount, paid_amount, due_date, effective_payment_date, status, cost_type, fixed_variable, recurring, companies(legal_name, trade_name), suppliers(legal_name, dre_classification), categories(name), cost_centers(name), bank_accounts:paying_bank_account_id(nickname, bank_name)"
       )
       .is("deleted_at", null)
       .neq("status", "cancelado")
@@ -71,6 +71,8 @@ export function ExportPaymentsButton({
       "Tipo de custo",
       "Fixo/Variável",
       "Status",
+      "Competência",
+      "Nº da NF",
     ];
 
     const csvLines = [
@@ -94,6 +96,8 @@ export function ExportPaymentsButton({
           COST_TYPE_LABELS[r.cost_type] ?? r.cost_type ?? "",
           fixoVar,
           isPago ? "Pago" : "Provisionado",
+          formatCompetenciaBR(r.competence_date),
+          r.document_number ?? "",
         ]
           .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
           .join(";");
@@ -183,4 +187,10 @@ function formatDateBR(iso: string) {
 function formatNumberBR(v: number | string | null) {
   if (v === null || v === undefined || v === "") return "";
   return Number(v).toFixed(2).replace(".", ",");
+}
+
+function formatCompetenciaBR(iso: string | null) {
+  if (!iso) return "";
+  const [y, m] = String(iso).split("-");
+  return `${m}/${y}`;
 }
