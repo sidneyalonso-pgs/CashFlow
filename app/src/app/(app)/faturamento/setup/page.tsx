@@ -20,17 +20,17 @@ export default async function SetupPage() {
       if (data?.signedUrl) contratos[p.contrato_codigo] = data.signedUrl;
     }
   }
+  // comprovantes de Pix anexados pelo comercial, por parcela (links privados de 1 hora)
   const comprovantes: Record<string, string[]> = {};
   for (const p of lista) {
-    const paths: string[] = p.contrato_dados?.pagamento?.comprovantes ?? [];
-    if (paths.length && !comprovantes[p.contrato_codigo]) {
-      const urls: string[] = [];
-      for (const path of paths) {
-        const { data } = await svc.storage.from("contratos-baas").createSignedUrl(path, 3600);
-        if (data?.signedUrl) urls.push(data.signedUrl);
-      }
-      comprovantes[p.contrato_codigo] = urls;
+    const paths: string[] = p.comprovante_paths ?? [];
+    if (!paths.length) continue;
+    const urls: string[] = [];
+    for (const path of paths) {
+      const { data } = await svc.storage.from("contratos-baas").createSignedUrl(path, 3600);
+      if (data?.signedUrl) urls.push(data.signedUrl);
     }
+    comprovantes[p.id] = urls;
   }
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   return (

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { confirmarContrato, cancelarContrato, debitarParcela, reagendarParcela } from "./actions";
 
-type Parcela = { id: string; contrato_codigo: string; cliente_nome: string; num_conta: string | null; parcela_num: number; parcelas_total: number; valor: number; vencimento: string; comercial: string; anexo_url: string | null; observacao: string | null; status: string; contrato_dados?: any };
+type Parcela = { id: string; contrato_codigo: string; cliente_nome: string; num_conta: string | null; parcela_num: number; parcelas_total: number; valor: number; vencimento: string; comercial: string; anexo_url: string | null; observacao: string | null; status: string; contrato_dados?: any; comprovante_em?: string | null };
 const brl = (n: number) => Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 const btn = "rounded-full border border-ps-navy/20 px-3 py-1 text-xs hover:bg-ps-bg-2 disabled:opacity-50";
@@ -48,7 +48,7 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
                     <button className={btn} disabled={pendente} onClick={() => confirm("Cancelar este contrato?") && rodar(() => cancelarContrato(c))}>Cancelar</button>
                   </div>
                 </div>
-                <Resumo d={h.contrato_dados} comprovantes={comprovantes[c]} />
+                <Resumo d={h.contrato_dados} />
                 <ul className="mt-2 text-sm">
                   {ps.map((p) => <li key={p.id}>Parcela {p.parcela_num}/{p.parcelas_total}: {brl(p.valor)} em {dataBR(p.vencimento)}</li>)}
                 </ul>
@@ -83,7 +83,9 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
                     <td className={`px-4 py-3 ${atrasada ? "text-red-600 font-medium" : hojeVence ? "font-medium" : ""}`}>{dataBR(p.vencimento)}{atrasada ? " · atrasada" : hojeVence ? " · hoje" : ""}</td>
                     <td className="px-4 py-3">{p.cliente_nome}</td>
                     <td className="px-4 py-3">{p.num_conta ?? (p.contrato_dados?.pagamento?.tipo === "pix" ? "Pix" : "—")}</td>
-                    <td className="px-4 py-3">{p.parcela_num}/{p.parcelas_total}</td>
+                    <td className="px-4 py-3">{p.parcela_num}/{p.parcelas_total}{p.contrato_dados?.pagamento?.tipo === "pix" && (
+                      <div className="text-xs">{comprovantes[p.id]?.length ? <>Comprovante enviado: {comprovantes[p.id].map((u, i) => <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="text-ps-navy underline ml-1">{i + 1}</a>)}</> : <span className="text-ps-muted">Comprovante pendente</span>}</div>
+                    )}</td>
                     <td className="px-4 py-3 text-right">{brl(p.valor)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <input type="date" value={datas[p.id] ?? ""} onChange={(e) => setDatas({ ...datas, [p.id]: e.target.value })} className="rounded-ps-sm border border-ps-navy/15 px-2 py-1 text-xs mr-2" />
@@ -103,13 +105,12 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
 }
 
 const PROD: Record<string, string> = { mensalidade_master: "mensalidade Master", mensalidade_sub: "mensalidade subcontas", taxa_abertura: "taxa de abertura", pix_ted: "PIX e TED" };
-function Resumo({ d, comprovantes }: { d?: any; comprovantes?: string[] }) {
+function Resumo({ d }: { d?: any }) {
   if (!d) return null;
   const fx = (l: any[]) => (l ?? []).map((f) => `mês ${f.de}${f.ate ? "–" + f.ate : "+"}: ${brl(f.valor)}`).join(" · ") || "—";
   return (
     <div className="mt-2 text-xs text-ps-muted space-y-0.5">
-      <p>Setup: {d.pagamento?.tipo === "pix" ? `cliente sem conta, pagou via Pix em ${d.pagamento.destino_rotulo ?? "conta da PagSmile"}` : "débito na conta do cliente"}</p>
-      {comprovantes?.map((u, i) => <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="text-ps-navy underline mr-3">Comprovante {i + 1}</a>)}
+      <p>Setup: {d.pagamento?.tipo === "pix" ? `cliente sem conta, vai pagar via Pix em ${d.pagamento.destino_rotulo ?? "conta da PagSmile"} (comprovante será anexado pelo comercial depois)` : "débito na conta do cliente"}</p>
       <p>Início da cobrança: {String(d.inicio_cobranca).split("-").reverse().join("/")}</p>
       <p>Mensalidade Master: {fx(d.master)}</p>
       <p>Mensalidade subcontas: {fx(d.sub)}</p>

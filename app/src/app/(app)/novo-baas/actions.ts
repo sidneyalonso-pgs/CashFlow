@@ -58,10 +58,10 @@ export async function enviarContratoBaaS(input: {
   anexo_path: string;
   inicio_cobranca: string; // YYYY-MM
   master: FaixaMes[]; sub: FaixaMes[]; taxa_abertura: string;
-  pagamento: { tipo: "conta" | "pix"; destino: string; comprovantes: string[] };
+  pagamento: { tipo: "conta" | "pix"; destino: string };
   tem_introducer: boolean; introducer_nome: string; introducer_cnpj: string; repasses: Repasse[];
   parcelas: ParcelaInput[];
-}): Promise<{ error: string | null; codigo?: string }> {
+}): Promise<{ error: string | null; codigo?: string; conta?: ContaRecebimento }> {
   const autor = await usuarioAutorizado();
   if (!autor) return { error: "Sessão expirada. Entre novamente." };
 
@@ -70,8 +70,7 @@ export async function enviarContratoBaaS(input: {
   if (!cliente || !cnpj) return { error: "Informe a razão social e o CNPJ do cliente." };
   const pg = input.pagamento;
   if (pg.tipo === "pix") {
-    if (!/^[0-9a-f-]{36}$/.test(pg.destino)) return { error: "Informe em qual conta da PagSmile o cliente pagou o Pix." };
-    if (!pg.comprovantes.length || pg.comprovantes.length > 5 || pg.comprovantes.some((c) => !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.(pdf|png|jpg)$/.test(c))) return { error: "Anexe o comprovante do Pix (até 5 arquivos)." };
+    if (!/^[0-9a-f-]{36}$/.test(pg.destino)) return { error: "Informe para qual conta da PagSmile o cliente fará o Pix." };
   } else if (!input.num_conta.trim()) return { error: "Informe o nº da conta a debitar, ou marque que o cliente não tem conta cadastrada." };
   if (!input.anexo_path || !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.pdf$/.test(input.anexo_path)) return { error: "Anexe o PDF do contrato." };
   if (!/^\d{4}-\d{2}$/.test(input.inicio_cobranca)) return { error: "Informe o mês de início da cobrança." };
@@ -103,25 +102,26 @@ export async function enviarContratoBaaS(input: {
   if (parcelas.length === 0) return { error: "Informe ao menos uma parcela de setup." };
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const limite = new Date(Date.now() + 3 * 365 * 86400000).toISOString().slice(0, 10);
-  const desdePix = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   for (const p of parcelas) {
     if (!Number.isFinite(p.valor) || p.valor <= 0 || p.valor > 1e9) return { error: `Parcela ${p.n}: valor inválido.` };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vencimento) || p.vencimento < (pg.tipo === "pix" ? desdePix : hoje) || p.vencimento > limite)
-      return { error: `Parcela ${p.n}: data inválida${pg.tipo === "pix" ? "" : " (use uma data futura)"}.` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vencimento) || p.vencimento < hoje || p.vencimento > limite)
+      return { error: `Parcela ${p.n}: data inválida (use uma data futura).` };
   }
 
   const supabase = createServiceRoleClient();
   let destinoRotulo = "";
+  let contaPix: ContaRecebimento | undefined;
   if (pg.tipo === "pix") {
-    const { data: conta } = await supabase.from("baas_contas_recebimento").select("rotulo").eq("id", pg.destino).eq("ativo", true).maybeSingle();
+    const { data: conta } = await supabase.from("baas_contas_recebimento").select("id, rotulo, banco, cnpj, agencia, conta, chave_pix").eq("id", pg.destino).eq("ativo", true).maybeSingle();
     if (!conta) return { error: "Conta de recebimento inválida." };
     destinoRotulo = conta.rotulo;
+    contaPix = conta as ContaRecebimento;
   }
   const desde = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await supabase.from("setup_parcelas").select("id", { count: "exact", head: true }).gte("created_at", desde);
   if ((count ?? 0) + parcelas.length > LIMITE_PARCELAS_POR_HORA) return { error: "Muitos envios em pouco tempo. Tente novamente em alguns minutos." };
 
-  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo, comprovantes: pg.comprovantes } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
+  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
   const codigo = `BAAS-${hoje.replace(/-/g, "")}-${randomUUID().slice(0, 4).toUpperCase()}`;
   const { error } = await supabase.from("setup_parcelas").insert(
     parcelas.map((p) => ({
@@ -141,5 +141,30 @@ export async function enviarContratoBaaS(input: {
       `Setup ${brl(total)} em ${parcelas.length} parcela(s): ` + parcelas.map((p) => `${brl(p.valor)} em ${dataBR(p.vencimento)}`).join(" · ") +
       `\nPagamento: ${pg.tipo === "pix" ? "Pix na " + destinoRotulo : "débito em conta"} · Introducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
   );
-  return { error: null, codigo };
+  return { error: null, codigo, conta: contaPix };
+}
+
+/** Lançamentos de Pix do próprio comercial, ainda abertos, para ele anexar o comprovante depois. */
+export async function listarMeusLancamentos() {
+  const autor = await usuarioAutorizado();
+  if (!autor) return [];
+  const { data } = await createServiceRoleClient().from("setup_parcelas")
+    .select("id, contrato_codigo, cliente_nome, parcela_num, parcelas_total, valor, vencimento, status, comprovante_em, contrato_dados")
+    .eq("comercial_email", autor.user.email ?? "").in("status", ["aguardando_conferencia", "provisionada"]).order("vencimento");
+  return (data ?? []).filter((p: any) => p.contrato_dados?.pagamento?.tipo === "pix");
+}
+
+/** O comercial anexa o comprovante do Pix de uma parcela; o financeiro é avisado no Slack para localizar e dar baixa. */
+export async function anexarComprovante(parcelaId: string, paths: string[]): Promise<{ error: string | null }> {
+  const autor = await usuarioAutorizado();
+  if (!autor) return { error: "Sessão expirada. Entre novamente." };
+  if (!paths.length || paths.length > 5 || paths.some((c) => !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.(pdf|png|jpg)$/.test(c))) return { error: "Anexe de 1 a 5 comprovantes." };
+  const supabase = createServiceRoleClient();
+  const { data: p } = await supabase.from("setup_parcelas").select("*").eq("id", parcelaId).maybeSingle();
+  if (!p || p.comercial_email !== (autor.user.email ?? "") || p.contrato_dados?.pagamento?.tipo !== "pix") return { error: "Lançamento não encontrado." };
+  if (p.status !== "aguardando_conferencia" && p.status !== "provisionada") return { error: "Este lançamento já foi encerrado." };
+  const { error } = await supabase.from("setup_parcelas").update({ comprovante_paths: paths, comprovante_em: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", parcelaId);
+  if (error) return { error: "Não foi possível registrar o comprovante." };
+  await avisarSlack(`:receipt: *Comprovante de Pix enviado* — ${p.cliente_nome}, parcela ${p.parcela_num}/${p.parcelas_total}: ${brl(Number(p.valor))} (previsto ${dataBR(p.vencimento)}). Localize o recebimento no extrato e dê baixa em Débitos de setup. Comercial: ${autor.nome}`);
+  return { error: null };
 }

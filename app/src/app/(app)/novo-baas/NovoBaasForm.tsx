@@ -43,7 +43,7 @@ export function NovoBaasForm() {
   const [destino, setDestino] = useState("");
   const [contasPix, setContasPix] = useState<ContaRecebimento[]>([]);
   useEffect(() => { listarContasRecebimento().then(setContasPix); }, []);
-  const [comprovantes, setComprovantes] = useState<File[]>([]);
+  const [contaPix, setContaPix] = useState<ContaRecebimento | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
   const [pendente, start] = useTransition();
@@ -54,23 +54,9 @@ export function NovoBaasForm() {
     const v = (n: string) => String(f.get(n) ?? "");
     if (!arquivo) return setErro("Anexe o PDF do contrato.");
     if (arquivo.type !== "application/pdf" || arquivo.size > 15 * 1024 * 1024) return setErro("O contrato deve ser um PDF de até 15 MB.");
-    if (tipoPg === "pix") {
-      if (!comprovantes.length || comprovantes.length > 5) return setErro("Anexe de 1 a 5 comprovantes do Pix.");
-      if (comprovantes.some((c) => !["application/pdf", "image/png", "image/jpeg"].includes(c.type) || c.size > 15 * 1024 * 1024)) return setErro("Os comprovantes devem ser PDF, PNG ou JPG de até 15 MB.");
-    }
+    if (tipoPg === "pix" && !destino) return setErro("Escolha a conta da PagSmile que vai receber o Pix.");
     setErro(null);
     start(async () => {
-      const pathsComp: string[] = [];
-      if (tipoPg === "pix") {
-        for (const c of comprovantes) {
-          const ext = c.type === "application/pdf" ? "pdf" : c.type === "image/png" ? "png" : "jpg";
-          const pr = await prepararUploadContrato(ext);
-          if (pr.error || !pr.path || !pr.token) return setErro(pr.error ?? "Falha ao preparar o envio do comprovante.");
-          const { error: ue } = await createClient().storage.from("contratos-baas").uploadToSignedUrl(pr.path, pr.token, c, { contentType: c.type });
-          if (ue) return setErro("Não foi possível enviar o comprovante. Tente novamente.");
-          pathsComp.push(pr.path);
-        }
-      }
       const prep = await prepararUploadContrato();
       if (prep.error || !prep.path || !prep.token) return setErro(prep.error ?? "Falha ao preparar o envio.");
       const { error: upErr } = await createClient().storage.from("contratos-baas").uploadToSignedUrl(prep.path, prep.token, arquivo, { contentType: "application/pdf" });
@@ -78,11 +64,11 @@ export function NovoBaasForm() {
       const r = await enviarContratoBaaS({
         cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"), num_conta: v("num_conta"), observacao: v("observacao"),
         anexo_path: prep.path, inicio_cobranca: v("inicio_cobranca"), master, sub, taxa_abertura: v("taxa_abertura"),
-        pagamento: { tipo: tipoPg, destino, comprovantes: pathsComp },
+        pagamento: { tipo: tipoPg, destino },
         tem_introducer: temIntro, introducer_nome: v("introducer_nome"), introducer_cnpj: v("introducer_cnpj"), repasses, parcelas,
       });
       if (r.error) setErro(r.error);
-      else setCodigo(r.codigo ?? "ok");
+      else { setCodigo(r.codigo ?? "ok"); setContaPix(r.conta ?? null); }
     });
   }
 
@@ -90,8 +76,16 @@ export function NovoBaasForm() {
     return (
       <div className="text-sm text-ps-ink space-y-3">
         <p className="font-medium">Enviado. O financeiro vai conferir e cadastrar no Faturamento.</p>
+        {contaPix && (
+          <div className="rounded-ps-sm border border-ps-navy/10 p-3 space-y-1">
+            <p className="font-medium">Passe estes dados ao cliente para o Pix</p>
+            <p className="text-xs text-ps-muted">{contaPix.rotulo} · {contaPix.banco} · Ag {contaPix.agencia} · Conta {contaPix.conta} · CNPJ {contaPix.cnpj}</p>
+            <p className="text-xs">Chave Pix: <span className="select-all font-medium">{contaPix.chave_pix}</span></p>
+            <p className="text-xs text-ps-muted">Depois que o cliente pagar, anexe o comprovante em Meus contratos (menu).</p>
+          </div>
+        )}
         <p className="text-ps-muted">Código do contrato: {codigo}</p>
-        <button className={link} onClick={() => { setCodigo(null); setArquivo(null); setParcelas([{ valor: "", vencimento: "" }]); setMaster([vazia()]); setSub([vazia()]); setTemIntro(false); setRepasses([{ produto: "", perc: "" }]); }}>Enviar outro contrato</button>
+        <button className={link} onClick={() => { setCodigo(null); setContaPix(null); setArquivo(null); setParcelas([{ valor: "", vencimento: "" }]); setMaster([vazia()]); setSub([vazia()]); setTemIntro(false); setRepasses([{ produto: "", perc: "" }]); }}>Enviar outro contrato</button>
       </div>
     );
 
@@ -121,7 +115,7 @@ export function NovoBaasForm() {
         </div>
         {tipoPg === "pix" && (
           <div className="space-y-3 rounded-ps-sm border border-ps-navy/10 p-3">
-            <p className="text-xs text-ps-muted">Escolha a conta que recebeu o Pix e anexe o comprovante enviado pelo cliente.</p>
+            <p className="text-xs text-ps-muted">Escolha a conta que vai receber o Pix. Depois de enviar, os dados da conta aparecem para você passar ao cliente. O comprovante é anexado depois, em Meus contratos.</p>
             {contasPix.length === 0 && <p className="text-xs text-ps-muted">Nenhuma conta de recebimento cadastrada. Avise o financeiro.</p>}
             {contasPix.map((c) => (
               <label key={c.id} className="flex gap-2 items-start text-sm">
@@ -129,10 +123,9 @@ export function NovoBaasForm() {
                 <span><span className="font-medium">{c.rotulo}</span><br /><span className="text-xs text-ps-muted">{c.banco} · Ag {c.agencia} · Conta {c.conta} · CNPJ {c.cnpj}<br />Chave Pix: <span className="select-all">{c.chave_pix}</span></span></span>
               </label>
             ))}
-            <div><label className={rotulo}>Comprovante(s) do Pix (PDF, PNG ou JPG, até 5)</label><input type="file" multiple accept="application/pdf,image/png,image/jpeg" className="text-sm" onChange={(e) => setComprovantes(Array.from(e.target.files ?? []))} /></div>
           </div>
         )}
-        <p className="text-xs text-ps-muted">{tipoPg === "pix" ? "Informe cada parcela paga, com a data do pagamento." : "Parcelas a debitar, com o vencimento combinado."}</p>
+        <p className="text-xs text-ps-muted">{tipoPg === "pix" ? "Informe cada parcela com a data prevista do pagamento." : "Parcelas a debitar, com o vencimento combinado."}</p>
         {parcelas.map((p, i) => (
           <div key={i} className="flex gap-2 items-center">
             <span className="text-xs text-ps-muted w-6">{i + 1}.</span>

@@ -23,7 +23,7 @@ const PREFIXOS_PILOTO = ["/operacoes/central-piloto", "/print/apuracao-receitas"
 const LIBERADAS_PILOTO = ["/configuracoes/senha", "/configuracoes/2fa"];
 
 /** Perfil "comercial": só o formulário de setup do BaaS (e senha/2FA). */
-const LIBERADAS_COMERCIAL = ["/novo-baas", "/configuracoes/senha", "/configuracoes/2fa"];
+const LIBERADAS_COMERCIAL = ["/novo-baas", "/novo-baas/meus", "/configuracoes/senha", "/configuracoes/2fa"];
 
 /** Único lugar acessível pra quem ainda não configurou o segundo fator — precisa dar pra
  * chegar lá e cadastrar antes de qualquer outra tela liberar. */
