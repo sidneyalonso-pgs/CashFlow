@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { avisarSlack, brl, dataBR } from "@/lib/slack";
-import { PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
+import { CONTAS_PIX, PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
 
 export type ParcelaInput = { valor: string; vencimento: string };
 
@@ -21,9 +21,10 @@ async function usuarioAutorizado() {
 }
 
 /** Gera uma URL de upload de uso único para o PDF do contrato (o navegador envia direto ao Storage). */
-export async function prepararUploadContrato(): Promise<{ error: string | null; path?: string; token?: string }> {
+export async function prepararUploadContrato(ext: "pdf" | "png" | "jpg" = "pdf"): Promise<{ error: string | null; path?: string; token?: string }> {
   if (!(await usuarioAutorizado())) return { error: "Sessão expirada. Entre novamente." };
-  const path = `${new Date().toISOString().slice(0, 7)}/${randomUUID()}.pdf`;
+  if (!["pdf", "png", "jpg"].includes(ext)) return { error: "Tipo de arquivo inválido." };
+  const path = `${new Date().toISOString().slice(0, 7)}/${randomUUID()}.${ext}`;
   const { data, error } = await createServiceRoleClient().storage.from(BUCKET).createSignedUploadUrl(path);
   if (error || !data) return { error: "Não foi possível preparar o envio do contrato." };
   return { error: null, path, token: data.token };
@@ -50,6 +51,7 @@ export async function enviarContratoBaaS(input: {
   anexo_path: string;
   inicio_cobranca: string; // YYYY-MM
   master: FaixaMes[]; sub: FaixaMes[]; taxa_abertura: string;
+  pagamento: { tipo: "conta" | "pix"; destino: string; comprovantes: string[] };
   tem_introducer: boolean; introducer_nome: string; introducer_cnpj: string; repasses: Repasse[];
   parcelas: ParcelaInput[];
 }): Promise<{ error: string | null; codigo?: string }> {
@@ -59,6 +61,11 @@ export async function enviarContratoBaaS(input: {
   const cliente = input.cliente_nome.trim().slice(0, 200);
   const cnpj = input.cliente_cnpj.trim().slice(0, 30);
   if (!cliente || !cnpj) return { error: "Informe a razão social e o CNPJ do cliente." };
+  const pg = input.pagamento;
+  if (pg.tipo === "pix") {
+    if (!CONTAS_PIX[pg.destino]) return { error: "Informe em qual conta da PagSmile o cliente pagou o Pix." };
+    if (!pg.comprovantes.length || pg.comprovantes.length > 5 || pg.comprovantes.some((c) => !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.(pdf|png|jpg)$/.test(c))) return { error: "Anexe o comprovante do Pix (até 5 arquivos)." };
+  } else if (!input.num_conta.trim()) return { error: "Informe o nº da conta a debitar, ou marque que o cliente não tem conta cadastrada." };
   if (!input.anexo_path || !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.pdf$/.test(input.anexo_path)) return { error: "Anexe o PDF do contrato." };
   if (!/^\d{4}-\d{2}$/.test(input.inicio_cobranca)) return { error: "Informe o mês de início da cobrança." };
 
@@ -89,10 +96,11 @@ export async function enviarContratoBaaS(input: {
   if (parcelas.length === 0) return { error: "Informe ao menos uma parcela de setup." };
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const limite = new Date(Date.now() + 3 * 365 * 86400000).toISOString().slice(0, 10);
+  const desdePix = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   for (const p of parcelas) {
     if (!Number.isFinite(p.valor) || p.valor <= 0 || p.valor > 1e9) return { error: `Parcela ${p.n}: valor inválido.` };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vencimento) || p.vencimento < hoje || p.vencimento > limite)
-      return { error: `Parcela ${p.n}: vencimento inválido (use uma data futura).` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vencimento) || p.vencimento < (pg.tipo === "pix" ? desdePix : hoje) || p.vencimento > limite)
+      return { error: `Parcela ${p.n}: data inválida${pg.tipo === "pix" ? "" : " (use uma data futura)"}.` };
   }
 
   const supabase = createServiceRoleClient();
@@ -100,7 +108,7 @@ export async function enviarContratoBaaS(input: {
   const { count } = await supabase.from("setup_parcelas").select("id", { count: "exact", head: true }).gte("created_at", desde);
   if ((count ?? 0) + parcelas.length > LIMITE_PARCELAS_POR_HORA) return { error: "Muitos envios em pouco tempo. Tente novamente em alguns minutos." };
 
-  const contratoDados = { inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
+  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, comprovantes: pg.comprovantes } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
   const codigo = `BAAS-${hoje.replace(/-/g, "")}-${randomUUID().slice(0, 4).toUpperCase()}`;
   const { error } = await supabase.from("setup_parcelas").insert(
     parcelas.map((p) => ({
@@ -118,7 +126,7 @@ export async function enviarContratoBaaS(input: {
   await avisarSlack(
     `:inbox_tray: *Novo BaaS aguardando conferência* — ${cliente}\n` +
       `Setup ${brl(total)} em ${parcelas.length} parcela(s): ` + parcelas.map((p) => `${brl(p.valor)} em ${dataBR(p.vencimento)}`).join(" · ") +
-      `\nIntroducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
+      `\nPagamento: ${pg.tipo === "pix" ? "Pix na " + CONTAS_PIX[pg.destino].rotulo : "débito em conta"} · Introducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
   );
   return { error: null, codigo };
 }

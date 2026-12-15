@@ -9,7 +9,7 @@ const brl = (n: number) => Number(n).toLocaleString("pt-BR", { style: "currency"
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 const btn = "rounded-full border border-ps-navy/20 px-3 py-1 text-xs hover:bg-ps-bg-2 disabled:opacity-50";
 
-export function SetupBoard({ parcelas, anexos, contas, hoje }: { parcelas: Parcela[]; anexos: Record<string, string>; contas: Array<{ id: string; bank_name: string; nickname: string | null }>; hoje: string }) {
+export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { parcelas: Parcela[]; anexos: Record<string, string>; comprovantes: Record<string, string[]>; contas: Array<{ id: string; bank_name: string; nickname: string | null }>; hoje: string }) {
   const router = useRouter();
   const [pendente, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function SetupBoard({ parcelas, anexos, contas, hoje }: { parcelas: Parce
                     <button className={btn} disabled={pendente} onClick={() => confirm("Cancelar este contrato?") && rodar(() => cancelarContrato(c))}>Cancelar</button>
                   </div>
                 </div>
-                <Resumo d={h.contrato_dados} />
+                <Resumo d={h.contrato_dados} comprovantes={comprovantes[c]} />
                 <ul className="mt-2 text-sm">
                   {ps.map((p) => <li key={p.id}>Parcela {p.parcela_num}/{p.parcelas_total}: {brl(p.valor)} em {dataBR(p.vencimento)}</li>)}
                 </ul>
@@ -82,12 +82,12 @@ export function SetupBoard({ parcelas, anexos, contas, hoje }: { parcelas: Parce
                   <tr key={p.id} className="border-t border-ps-navy/5">
                     <td className={`px-4 py-3 ${atrasada ? "text-red-600 font-medium" : hojeVence ? "font-medium" : ""}`}>{dataBR(p.vencimento)}{atrasada ? " · atrasada" : hojeVence ? " · hoje" : ""}</td>
                     <td className="px-4 py-3">{p.cliente_nome}</td>
-                    <td className="px-4 py-3">{p.num_conta ?? "—"}</td>
+                    <td className="px-4 py-3">{p.num_conta ?? (p.contrato_dados?.pagamento?.tipo === "pix" ? "Pix" : "—")}</td>
                     <td className="px-4 py-3">{p.parcela_num}/{p.parcelas_total}</td>
                     <td className="px-4 py-3 text-right">{brl(p.valor)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <input type="date" value={datas[p.id] ?? ""} onChange={(e) => setDatas({ ...datas, [p.id]: e.target.value })} className="rounded-ps-sm border border-ps-navy/15 px-2 py-1 text-xs mr-2" />
-                      <button className={btn} disabled={pendente} onClick={() => rodar(() => debitarParcela(p.id, datas[p.id] || hoje, conta || null))}>Debitado</button>{" "}
+                      <button className={btn} disabled={pendente} onClick={() => rodar(() => debitarParcela(p.id, datas[p.id] || hoje, conta || null))}>{p.contrato_dados?.pagamento?.tipo === "pix" ? "Recebido" : "Debitado"}</button>{" "}
                       <button className={btn} disabled={pendente || !datas[p.id]} onClick={() => rodar(() => reagendarParcela(p.id, datas[p.id]))}>Reagendar</button>
                     </td>
                   </tr>
@@ -103,11 +103,14 @@ export function SetupBoard({ parcelas, anexos, contas, hoje }: { parcelas: Parce
 }
 
 const PROD: Record<string, string> = { mensalidade_master: "mensalidade Master", mensalidade_sub: "mensalidade subcontas", taxa_abertura: "taxa de abertura", pix_ted: "PIX e TED" };
-function Resumo({ d }: { d?: any }) {
+const DESTINO: Record<string, string> = { inter: "Pagsmile IP (Inter)" };
+function Resumo({ d, comprovantes }: { d?: any; comprovantes?: string[] }) {
   if (!d) return null;
   const fx = (l: any[]) => (l ?? []).map((f) => `mês ${f.de}${f.ate ? "–" + f.ate : "+"}: ${brl(f.valor)}`).join(" · ") || "—";
   return (
     <div className="mt-2 text-xs text-ps-muted space-y-0.5">
+      <p>Setup: {d.pagamento?.tipo === "pix" ? `cliente sem conta, pagou via Pix em ${DESTINO[d.pagamento.destino] ?? d.pagamento.destino}` : "débito na conta do cliente"}</p>
+      {comprovantes?.map((u, i) => <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="text-ps-navy underline mr-3">Comprovante {i + 1}</a>)}
       <p>Início da cobrança: {String(d.inicio_cobranca).split("-").reverse().join("/")}</p>
       <p>Mensalidade Master: {fx(d.master)}</p>
       <p>Mensalidade subcontas: {fx(d.sub)}</p>

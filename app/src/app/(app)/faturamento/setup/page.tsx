@@ -20,11 +20,23 @@ export default async function SetupPage() {
       if (data?.signedUrl) contratos[p.contrato_codigo] = data.signedUrl;
     }
   }
+  const comprovantes: Record<string, string[]> = {};
+  for (const p of lista) {
+    const paths: string[] = p.contrato_dados?.pagamento?.comprovantes ?? [];
+    if (paths.length && !comprovantes[p.contrato_codigo]) {
+      const urls: string[] = [];
+      for (const path of paths) {
+        const { data } = await svc.storage.from("contratos-baas").createSignedUrl(path, 3600);
+        if (data?.signedUrl) urls.push(data.signedUrl);
+      }
+      comprovantes[p.contrato_codigo] = urls;
+    }
+  }
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   return (
     <div>
       <PageHeader title="Débitos de setup" subtitle="Parcelas de setup do BaaS: conferência do contrato e fila de débitos" />
-      <SetupBoard parcelas={lista} anexos={contratos} contas={contas ?? []} hoje={hoje} />
+      <SetupBoard parcelas={lista} anexos={contratos} comprovantes={comprovantes} contas={contas ?? []} hoje={hoje} />
     </div>
   );
 }

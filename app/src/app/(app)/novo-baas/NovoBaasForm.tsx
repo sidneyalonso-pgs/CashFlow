@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { enviarContratoBaaS, prepararUploadContrato } from "./actions";
-import { PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
+import { CONTAS_PIX, PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
 
 const campo = "w-full rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm";
 const rotulo = "block text-xs font-medium text-ps-muted mb-1";
@@ -39,6 +39,9 @@ export function NovoBaasForm() {
   const [temIntro, setTemIntro] = useState(false);
   const [repasses, setRepasses] = useState<Repasse[]>([{ produto: "", perc: "" }]);
   const [arquivo, setArquivo] = useState<File | null>(null);
+  const [tipoPg, setTipoPg] = useState<"conta" | "pix">("conta");
+  const [destino, setDestino] = useState("");
+  const [comprovantes, setComprovantes] = useState<File[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
   const [pendente, start] = useTransition();
@@ -49,8 +52,23 @@ export function NovoBaasForm() {
     const v = (n: string) => String(f.get(n) ?? "");
     if (!arquivo) return setErro("Anexe o PDF do contrato.");
     if (arquivo.type !== "application/pdf" || arquivo.size > 15 * 1024 * 1024) return setErro("O contrato deve ser um PDF de até 15 MB.");
+    if (tipoPg === "pix") {
+      if (!comprovantes.length || comprovantes.length > 5) return setErro("Anexe de 1 a 5 comprovantes do Pix.");
+      if (comprovantes.some((c) => !["application/pdf", "image/png", "image/jpeg"].includes(c.type) || c.size > 15 * 1024 * 1024)) return setErro("Os comprovantes devem ser PDF, PNG ou JPG de até 15 MB.");
+    }
     setErro(null);
     start(async () => {
+      const pathsComp: string[] = [];
+      if (tipoPg === "pix") {
+        for (const c of comprovantes) {
+          const ext = c.type === "application/pdf" ? "pdf" : c.type === "image/png" ? "png" : "jpg";
+          const pr = await prepararUploadContrato(ext);
+          if (pr.error || !pr.path || !pr.token) return setErro(pr.error ?? "Falha ao preparar o envio do comprovante.");
+          const { error: ue } = await createClient().storage.from("contratos-baas").uploadToSignedUrl(pr.path, pr.token, c, { contentType: c.type });
+          if (ue) return setErro("Não foi possível enviar o comprovante. Tente novamente.");
+          pathsComp.push(pr.path);
+        }
+      }
       const prep = await prepararUploadContrato();
       if (prep.error || !prep.path || !prep.token) return setErro(prep.error ?? "Falha ao preparar o envio.");
       const { error: upErr } = await createClient().storage.from("contratos-baas").uploadToSignedUrl(prep.path, prep.token, arquivo, { contentType: "application/pdf" });
@@ -58,6 +76,7 @@ export function NovoBaasForm() {
       const r = await enviarContratoBaaS({
         cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"), num_conta: v("num_conta"), observacao: v("observacao"),
         anexo_path: prep.path, inicio_cobranca: v("inicio_cobranca"), master, sub, taxa_abertura: v("taxa_abertura"),
+        pagamento: { tipo: tipoPg, destino, comprovantes: pathsComp },
         tem_introducer: temIntro, introducer_nome: v("introducer_nome"), introducer_cnpj: v("introducer_cnpj"), repasses, parcelas,
       });
       if (r.error) setErro(r.error);
@@ -83,7 +102,7 @@ export function NovoBaasForm() {
           <div><label className={rotulo}>CNPJ</label><input name="cliente_cnpj" required className={campo} /></div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
-          <div><label className={rotulo}>Nº da conta a debitar (se já existir)</label><input name="num_conta" className={campo} /></div>
+          <div><label className={rotulo}>Nº da conta a debitar{tipoPg === "pix" ? " (cliente sem conta)" : ""}</label><input name="num_conta" className={campo} disabled={tipoPg === "pix"} /></div>
           <div><label className={rotulo}>Início da cobrança (mês 1)</label><input name="inicio_cobranca" type="month" required className={campo} /></div>
         </div>
         <div>
@@ -93,7 +112,24 @@ export function NovoBaasForm() {
       </div>
 
       <div className="space-y-3">
-        <h2 className={secao}>Setup (parcelas a debitar)</h2>
+        <h2 className={secao}>Setup</h2>
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" checked={tipoPg === "conta"} onChange={() => setTipoPg("conta")} /> Debitar das parcelas na conta do cliente</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={tipoPg === "pix"} onChange={() => setTipoPg("pix")} /> Cliente não tem conta cadastrada — paga via Pix para a PagSmile</label>
+        </div>
+        {tipoPg === "pix" && (
+          <div className="space-y-3 rounded-ps-sm border border-ps-navy/10 p-3">
+            <p className="text-xs text-ps-muted">Escolha a conta que recebeu o Pix e anexe o comprovante enviado pelo cliente.</p>
+            {Object.entries(CONTAS_PIX).map(([k, c]) => (
+              <label key={k} className="flex gap-2 items-start text-sm">
+                <input type="radio" name="destino" className="mt-1" checked={destino === k} onChange={() => setDestino(k)} />
+                <span><span className="font-medium">{c.rotulo}</span><br /><span className="text-xs text-ps-muted">{c.banco} · Ag {c.ag} · Conta {c.conta} · CNPJ {c.cnpj}<br />Chave Pix: <span className="select-all">{c.chave}</span></span></span>
+              </label>
+            ))}
+            <div><label className={rotulo}>Comprovante(s) do Pix (PDF, PNG ou JPG, até 5)</label><input type="file" multiple accept="application/pdf,image/png,image/jpeg" className="text-sm" onChange={(e) => setComprovantes(Array.from(e.target.files ?? []))} /></div>
+          </div>
+        )}
+        <p className="text-xs text-ps-muted">{tipoPg === "pix" ? "Informe cada parcela paga, com a data do pagamento." : "Parcelas a debitar, com o vencimento combinado."}</p>
         {parcelas.map((p, i) => (
           <div key={i} className="flex gap-2 items-center">
             <span className="text-xs text-ps-muted w-6">{i + 1}.</span>
