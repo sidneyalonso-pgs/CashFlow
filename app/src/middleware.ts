@@ -22,6 +22,9 @@ const LIBERADAS_DIRETORIA = ["/", "/configuracoes/senha", "/configuracoes/2fa"];
 const PREFIXOS_PILOTO = ["/operacoes/central-piloto", "/print/apuracao-receitas"];
 const LIBERADAS_PILOTO = ["/configuracoes/senha", "/configuracoes/2fa"];
 
+/** Perfil "comercial": só o formulário de setup do BaaS (e senha/2FA). */
+const LIBERADAS_COMERCIAL = ["/novo-baas", "/configuracoes/senha", "/configuracoes/2fa"];
+
 /** Único lugar acessível pra quem ainda não configurou o segundo fator — precisa dar pra
  * chegar lá e cadastrar antes de qualquer outra tela liberar. */
 const ROTAS_SETUP_MFA = ["/configuracoes/2fa", "/configuracoes/senha"];
@@ -102,6 +105,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
+  if (perfil?.role === "comercial" && !LIBERADAS_COMERCIAL.includes(caminho)) {
+    const destino = request.nextUrl.clone();
+    destino.pathname = "/novo-baas";
+    destino.search = "";
+    return NextResponse.redirect(destino);
+  }
+
   if (perfil?.role === "piloto" && !pilotoPodeAcessar(caminho)) {
     const destino = request.nextUrl.clone();
     destino.pathname = "/operacoes/central-piloto";
@@ -115,6 +125,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // tudo, menos arquivos estáticos, imagem otimizada, favicon e a tela de login
-    "/((?!_next/static|_next/image|favicon.ico|login|auth|novo-baas|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|login|auth|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

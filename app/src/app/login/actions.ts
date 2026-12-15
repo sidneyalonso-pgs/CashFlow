@@ -28,7 +28,9 @@ async function startEnrollment(supabase: ReturnType<typeof createClient>) {
 }
 
 export async function signInAction(formData: FormData) {
-  const email = String(formData.get("email") || "").trim().toLowerCase();
+  let email = String(formData.get("email") || "").trim().toLowerCase();
+  // aceita só o nome de login (ex.: v.jordao) e completa com o domínio da empresa
+  if (email && !email.includes("@")) email = `${email}@pagsmile.com`;
   const password = String(formData.get("password") || "");
 
   if (!email || !password) return { error: "Preencha e-mail e senha." };

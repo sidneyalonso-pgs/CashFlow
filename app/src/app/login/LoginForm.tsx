@@ -287,13 +287,13 @@ export function LoginForm({
         <form onSubmit={handlePasswordSubmit} className="pc-step" aria-label="Entrar">
           <h1 className="pc-title">Entrar</h1>
           <p className="pc-subtitle">Use suas credenciais para acessar o Treasury.</p>
-          <Field id="email" label="E-mail" icon={<IconMail />}>
+          <Field id="email" label="E-mail ou login" icon={<IconMail />}>
             <input
               id="email"
               className="pc-input"
-              type="email"
+              type="text"
               required
-              autoComplete="email"
+              autoComplete="username"
               placeholder="seu.nome@empresa.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}

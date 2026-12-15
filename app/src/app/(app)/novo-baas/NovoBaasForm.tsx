@@ -6,7 +6,7 @@ import { enviarContratoBaaS } from "./actions";
 const campo = "w-full rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm";
 const rotulo = "block text-xs font-medium text-ps-muted mb-1";
 
-export function NovoBaasForm({ k }: { k: string }) {
+export function NovoBaasForm() {
   const [parcelas, setParcelas] = useState([{ valor: "", vencimento: "" }]);
   const [erro, setErro] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -18,7 +18,7 @@ export function NovoBaasForm({ k }: { k: string }) {
     const v = (n: string) => String(f.get(n) ?? "");
     start(async () => {
       const r = await enviarContratoBaaS({
-        k, site: v("site"), comercial: v("comercial"), cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"),
+        cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"),
         num_conta: v("num_conta"), anexo_url: v("anexo_url"), observacao: v("observacao"), parcelas,
       });
       if (r.error) setErro(r.error);
@@ -37,8 +37,6 @@ export function NovoBaasForm({ k }: { k: string }) {
 
   return (
     <form onSubmit={enviar} className="space-y-4">
-      <input name="site" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
-      <div><label className={rotulo}>Seu nome (comercial)</label><input name="comercial" required className={campo} /></div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div><label className={rotulo}>Cliente (razão social)</label><input name="cliente_nome" required className={campo} /></div>
         <div><label className={rotulo}>CNPJ</label><input name="cliente_cnpj" className={campo} /></div>

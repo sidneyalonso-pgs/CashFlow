@@ -13,6 +13,7 @@ const ROLES = [
   { value: "visualizador", label: "Visualizador" },
   { value: "diretoria", label: "Diretoria (só a Posição Executiva)" },
   { value: "piloto", label: "Piloto (só a Central Piloto)" },
+  { value: "comercial", label: "Comercial (só o formulário de setup do BaaS)" },
 ];
 
 export function UserRow({

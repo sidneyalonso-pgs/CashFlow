@@ -32,6 +32,7 @@ const NAV_SECTIONS: Array<{ label: string | null; items: Array<{ href: string; l
     label: "Faturamento",
     items: [
       { href: "/faturamento", label: "Faturamento", icon: "M9 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M9 7h6M9 12h6M9 16h4" },
+      { href: "/novo-baas", label: "Novo contrato BaaS", icon: "M12 5v14m-7-7h14" },
       { href: "/faturamento/setup", label: "Débitos de setup", icon: "M12 8v8m-4-4h8M4 6h16v12H4z" },
       { href: "/faturamento/notas-debito", label: "Notas de débito", icon: "M7 3h7l4 4v14H7V3Zm7 0v4h4M9 12h6M9 16h6" },
     ],
@@ -86,6 +87,8 @@ export function Sidebar({ role }: { role?: string | null }) {
   const secoes =
     role === "diretoria"
       ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/") })).filter((s) => s.items.length)
+      : role === "comercial"
+      ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/novo-baas") })).filter((s) => s.items.length)
       : role === "piloto"
       ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/operacoes/central-piloto") })).filter((s) => s.items.length)
       : NAV_SECTIONS;
