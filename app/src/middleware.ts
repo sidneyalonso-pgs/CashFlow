@@ -115,6 +115,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // tudo, menos arquivos estáticos, imagem otimizada, favicon e a tela de login
-    "/((?!_next/static|_next/image|favicon.ico|login|auth|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|login|auth|novo-baas|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
