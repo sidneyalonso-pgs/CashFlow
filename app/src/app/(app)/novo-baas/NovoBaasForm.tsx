@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { enviarContratoBaaS, prepararUploadContrato } from "./actions";
-import { CONTAS_PIX, PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
+import { enviarContratoBaaS, listarContasRecebimento, prepararUploadContrato } from "./actions";
+import { PRODUTOS_REPASSE, type ContaRecebimento, type FaixaMes, type Repasse } from "./produtos";
 
 const campo = "w-full rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm";
 const rotulo = "block text-xs font-medium text-ps-muted mb-1";
@@ -41,6 +41,8 @@ export function NovoBaasForm() {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [tipoPg, setTipoPg] = useState<"conta" | "pix">("conta");
   const [destino, setDestino] = useState("");
+  const [contasPix, setContasPix] = useState<ContaRecebimento[]>([]);
+  useEffect(() => { listarContasRecebimento().then(setContasPix); }, []);
   const [comprovantes, setComprovantes] = useState<File[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
@@ -120,10 +122,11 @@ export function NovoBaasForm() {
         {tipoPg === "pix" && (
           <div className="space-y-3 rounded-ps-sm border border-ps-navy/10 p-3">
             <p className="text-xs text-ps-muted">Escolha a conta que recebeu o Pix e anexe o comprovante enviado pelo cliente.</p>
-            {Object.entries(CONTAS_PIX).map(([k, c]) => (
-              <label key={k} className="flex gap-2 items-start text-sm">
-                <input type="radio" name="destino" className="mt-1" checked={destino === k} onChange={() => setDestino(k)} />
-                <span><span className="font-medium">{c.rotulo}</span><br /><span className="text-xs text-ps-muted">{c.banco} · Ag {c.ag} · Conta {c.conta} · CNPJ {c.cnpj}<br />Chave Pix: <span className="select-all">{c.chave}</span></span></span>
+            {contasPix.length === 0 && <p className="text-xs text-ps-muted">Nenhuma conta de recebimento cadastrada. Avise o financeiro.</p>}
+            {contasPix.map((c) => (
+              <label key={c.id} className="flex gap-2 items-start text-sm">
+                <input type="radio" name="destino" className="mt-1" checked={destino === c.id} onChange={() => setDestino(c.id)} />
+                <span><span className="font-medium">{c.rotulo}</span><br /><span className="text-xs text-ps-muted">{c.banco} · Ag {c.agencia} · Conta {c.conta} · CNPJ {c.cnpj}<br />Chave Pix: <span className="select-all">{c.chave_pix}</span></span></span>
               </label>
             ))}
             <div><label className={rotulo}>Comprovante(s) do Pix (PDF, PNG ou JPG, até 5)</label><input type="file" multiple accept="application/pdf,image/png,image/jpeg" className="text-sm" onChange={(e) => setComprovantes(Array.from(e.target.files ?? []))} /></div>

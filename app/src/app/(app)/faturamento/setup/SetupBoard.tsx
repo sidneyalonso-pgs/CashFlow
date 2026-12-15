@@ -103,13 +103,12 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
 }
 
 const PROD: Record<string, string> = { mensalidade_master: "mensalidade Master", mensalidade_sub: "mensalidade subcontas", taxa_abertura: "taxa de abertura", pix_ted: "PIX e TED" };
-const DESTINO: Record<string, string> = { inter: "Pagsmile IP (Inter)" };
 function Resumo({ d, comprovantes }: { d?: any; comprovantes?: string[] }) {
   if (!d) return null;
   const fx = (l: any[]) => (l ?? []).map((f) => `mês ${f.de}${f.ate ? "–" + f.ate : "+"}: ${brl(f.valor)}`).join(" · ") || "—";
   return (
     <div className="mt-2 text-xs text-ps-muted space-y-0.5">
-      <p>Setup: {d.pagamento?.tipo === "pix" ? `cliente sem conta, pagou via Pix em ${DESTINO[d.pagamento.destino] ?? d.pagamento.destino}` : "débito na conta do cliente"}</p>
+      <p>Setup: {d.pagamento?.tipo === "pix" ? `cliente sem conta, pagou via Pix em ${d.pagamento.destino_rotulo ?? "conta da PagSmile"}` : "débito na conta do cliente"}</p>
       {comprovantes?.map((u, i) => <a key={i} href={u} target="_blank" rel="noopener noreferrer" className="text-ps-navy underline mr-3">Comprovante {i + 1}</a>)}
       <p>Início da cobrança: {String(d.inicio_cobranca).split("-").reverse().join("/")}</p>
       <p>Mensalidade Master: {fx(d.master)}</p>

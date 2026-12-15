@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { avisarSlack, brl, dataBR } from "@/lib/slack";
-import { CONTAS_PIX, PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
+import { PRODUTOS_REPASSE, type ContaRecebimento, type FaixaMes, type Repasse } from "./produtos";
 
 export type ParcelaInput = { valor: string; vencimento: string };
 
@@ -18,6 +18,13 @@ async function usuarioAutorizado() {
   const { data: perfil } = await sessao.from("profiles").select("role, full_name").eq("id", user.id).single();
   if (perfil?.role !== "comercial" && perfil?.role !== "administrador") return null;
   return { user, nome: (perfil.full_name || user.email || "").trim().slice(0, 120) };
+}
+
+/** Contas que recebem o Pix do setup — lidas do banco, visíveis só para comercial e administrador. */
+export async function listarContasRecebimento(): Promise<ContaRecebimento[]> {
+  if (!(await usuarioAutorizado())) return [];
+  const { data } = await createServiceRoleClient().from("baas_contas_recebimento").select("id, rotulo, banco, cnpj, agencia, conta, chave_pix").eq("ativo", true).order("rotulo");
+  return (data ?? []) as ContaRecebimento[];
 }
 
 /** Gera uma URL de upload de uso único para o PDF do contrato (o navegador envia direto ao Storage). */
@@ -63,7 +70,7 @@ export async function enviarContratoBaaS(input: {
   if (!cliente || !cnpj) return { error: "Informe a razão social e o CNPJ do cliente." };
   const pg = input.pagamento;
   if (pg.tipo === "pix") {
-    if (!CONTAS_PIX[pg.destino]) return { error: "Informe em qual conta da PagSmile o cliente pagou o Pix." };
+    if (!/^[0-9a-f-]{36}$/.test(pg.destino)) return { error: "Informe em qual conta da PagSmile o cliente pagou o Pix." };
     if (!pg.comprovantes.length || pg.comprovantes.length > 5 || pg.comprovantes.some((c) => !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.(pdf|png|jpg)$/.test(c))) return { error: "Anexe o comprovante do Pix (até 5 arquivos)." };
   } else if (!input.num_conta.trim()) return { error: "Informe o nº da conta a debitar, ou marque que o cliente não tem conta cadastrada." };
   if (!input.anexo_path || !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.pdf$/.test(input.anexo_path)) return { error: "Anexe o PDF do contrato." };
@@ -104,11 +111,17 @@ export async function enviarContratoBaaS(input: {
   }
 
   const supabase = createServiceRoleClient();
+  let destinoRotulo = "";
+  if (pg.tipo === "pix") {
+    const { data: conta } = await supabase.from("baas_contas_recebimento").select("rotulo").eq("id", pg.destino).eq("ativo", true).maybeSingle();
+    if (!conta) return { error: "Conta de recebimento inválida." };
+    destinoRotulo = conta.rotulo;
+  }
   const desde = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await supabase.from("setup_parcelas").select("id", { count: "exact", head: true }).gte("created_at", desde);
   if ((count ?? 0) + parcelas.length > LIMITE_PARCELAS_POR_HORA) return { error: "Muitos envios em pouco tempo. Tente novamente em alguns minutos." };
 
-  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, comprovantes: pg.comprovantes } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
+  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo, comprovantes: pg.comprovantes } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
   const codigo = `BAAS-${hoje.replace(/-/g, "")}-${randomUUID().slice(0, 4).toUpperCase()}`;
   const { error } = await supabase.from("setup_parcelas").insert(
     parcelas.map((p) => ({
@@ -126,7 +139,7 @@ export async function enviarContratoBaaS(input: {
   await avisarSlack(
     `:inbox_tray: *Novo BaaS aguardando conferência* — ${cliente}\n` +
       `Setup ${brl(total)} em ${parcelas.length} parcela(s): ` + parcelas.map((p) => `${brl(p.valor)} em ${dataBR(p.vencimento)}`).join(" · ") +
-      `\nPagamento: ${pg.tipo === "pix" ? "Pix na " + CONTAS_PIX[pg.destino].rotulo : "débito em conta"} · Introducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
+      `\nPagamento: ${pg.tipo === "pix" ? "Pix na " + destinoRotulo : "débito em conta"} · Introducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
   );
   return { error: null, codigo };
 }
