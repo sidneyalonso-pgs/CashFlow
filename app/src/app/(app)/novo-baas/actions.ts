@@ -4,39 +4,89 @@ import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { avisarSlack, brl, dataBR } from "@/lib/slack";
+import { PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
 
 export type ParcelaInput = { valor: string; vencimento: string };
 
+const BUCKET = "contratos-baas";
 const LIMITE_PARCELAS_POR_HORA = 60;
 
-/**
- * Formulário do comercial: só GRAVA. Quem envia é o usuário logado (perfil "comercial" ou
- * administrador); o nome e o e-mail vêm da sessão, não do formulário. As parcelas entram como
- * "aguardando conferência" — sem efeito financeiro até o financeiro confirmar.
- */
-export async function enviarContratoBaaS(input: {
-  cliente_nome: string;
-  cliente_cnpj: string;
-  num_conta: string;
-  anexo_url: string;
-  observacao: string;
-  parcelas: ParcelaInput[];
-}): Promise<{ error: string | null; codigo?: string }> {
+async function usuarioAutorizado() {
   const sessao = createClient();
   const { data: { user } } = await sessao.auth.getUser();
-  if (!user) return { error: "Sessão expirada. Entre novamente." };
+  if (!user) return null;
   const { data: perfil } = await sessao.from("profiles").select("role, full_name").eq("id", user.id).single();
-  if (perfil?.role !== "comercial" && perfil?.role !== "administrador") return { error: "Sem permissão para enviar contratos." };
+  if (perfil?.role !== "comercial" && perfil?.role !== "administrador") return null;
+  return { user, nome: (perfil.full_name || user.email || "").trim().slice(0, 120) };
+}
 
-  const comercial = (perfil.full_name || user.email || "").trim().slice(0, 120);
+/** Gera uma URL de upload de uso único para o PDF do contrato (o navegador envia direto ao Storage). */
+export async function prepararUploadContrato(): Promise<{ error: string | null; path?: string; token?: string }> {
+  if (!(await usuarioAutorizado())) return { error: "Sessão expirada. Entre novamente." };
+  const path = `${new Date().toISOString().slice(0, 7)}/${randomUUID()}.pdf`;
+  const { data, error } = await createServiceRoleClient().storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error || !data) return { error: "Não foi possível preparar o envio do contrato." };
+  return { error: null, path, token: data.token };
+}
+
+function faixasValidas(label: string, faixas: FaixaMes[]): { error?: string; ok?: { de: number; ate: number | null; valor: number }[] } {
+  const out: { de: number; ate: number | null; valor: number }[] = [];
+  for (const f of faixas) {
+    if (f.de === "" && f.ate === "" && f.valor === "") continue;
+    const de = Number(f.de), ate = f.ate === "" ? null : Number(f.ate), valor = Number(String(f.valor).replace(",", "."));
+    if (!Number.isInteger(de) || de < 1 || (ate !== null && (!Number.isInteger(ate) || ate < de)) || !Number.isFinite(valor) || valor < 0)
+      return { error: `${label}: confira os meses e o valor de cada faixa.` };
+    out.push({ de, ate, valor });
+  }
+  return { ok: out };
+}
+
+/**
+ * Formulário do comercial: só GRAVA. Quem envia é o usuário logado; as parcelas entram como
+ * "aguardando conferência" — sem efeito financeiro nem cadastro no Faturamento até o financeiro confirmar.
+ */
+export async function enviarContratoBaaS(input: {
+  cliente_nome: string; cliente_cnpj: string; num_conta: string; observacao: string;
+  anexo_path: string;
+  inicio_cobranca: string; // YYYY-MM
+  master: FaixaMes[]; sub: FaixaMes[]; taxa_abertura: string;
+  tem_introducer: boolean; introducer_nome: string; introducer_cnpj: string; repasses: Repasse[];
+  parcelas: ParcelaInput[];
+}): Promise<{ error: string | null; codigo?: string }> {
+  const autor = await usuarioAutorizado();
+  if (!autor) return { error: "Sessão expirada. Entre novamente." };
+
   const cliente = input.cliente_nome.trim().slice(0, 200);
-  if (!cliente) return { error: "Informe o cliente." };
+  const cnpj = input.cliente_cnpj.trim().slice(0, 30);
+  if (!cliente || !cnpj) return { error: "Informe a razão social e o CNPJ do cliente." };
+  if (!input.anexo_path || !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.pdf$/.test(input.anexo_path)) return { error: "Anexe o PDF do contrato." };
+  if (!/^\d{4}-\d{2}$/.test(input.inicio_cobranca)) return { error: "Informe o mês de início da cobrança." };
 
-  const anexo = input.anexo_url.trim().slice(0, 500);
-  if (anexo && !/^https?:\/\//i.test(anexo)) return { error: "O link do contrato deve começar com http:// ou https://." };
+  const m = faixasValidas("Mensalidade da conta Master", input.master);
+  if (m.error) return { error: m.error };
+  const s = faixasValidas("Mensalidade das subcontas", input.sub);
+  if (s.error) return { error: s.error };
+  if (!m.ok!.length) return { error: "Informe ao menos uma faixa da mensalidade da conta Master." };
+  const taxa = input.taxa_abertura === "" ? 0 : Number(String(input.taxa_abertura).replace(",", "."));
+  if (!Number.isFinite(taxa) || taxa < 0) return { error: "Taxa de abertura inválida." };
+
+  let introducer: { nome: string; cnpj: string; repasses: { produto: string; perc: number }[] } | null = null;
+  if (input.tem_introducer) {
+    const nome = input.introducer_nome.trim().slice(0, 200);
+    if (!nome) return { error: "Informe o nome do introducer." };
+    const reps = input.repasses.filter((r) => r.produto || r.perc !== "");
+    if (!reps.length) return { error: "Informe o % do introducer e sobre qual produto." };
+    const lista: { produto: string; perc: number }[] = [];
+    for (const r of reps) {
+      const perc = Number(String(r.perc).replace(",", "."));
+      if (!PRODUTOS_REPASSE[r.produto] || !Number.isFinite(perc) || perc <= 0 || perc > 100) return { error: "Confira o produto e o % de cada repasse (entre 0 e 100)." };
+      lista.push({ produto: r.produto, perc });
+    }
+    introducer = { nome, cnpj: input.introducer_cnpj.trim().slice(0, 30), repasses: lista };
+  }
 
   const parcelas = input.parcelas.slice(0, 24).map((p, i) => ({ n: i + 1, valor: Number(String(p.valor).replace(",", ".")), vencimento: p.vencimento }));
-  if (parcelas.length === 0) return { error: "Informe ao menos uma parcela." };
+  if (parcelas.length === 0) return { error: "Informe ao menos uma parcela de setup." };
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const limite = new Date(Date.now() + 3 * 365 * 86400000).toISOString().slice(0, 10);
   for (const p of parcelas) {
@@ -45,26 +95,20 @@ export async function enviarContratoBaaS(input: {
       return { error: `Parcela ${p.n}: vencimento inválido (use uma data futura).` };
   }
 
-  // grava com o service role porque a tabela só é lida/alterada pelo administrador (RLS)
   const supabase = createServiceRoleClient();
   const desde = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await supabase.from("setup_parcelas").select("id", { count: "exact", head: true }).gte("created_at", desde);
   if ((count ?? 0) + parcelas.length > LIMITE_PARCELAS_POR_HORA) return { error: "Muitos envios em pouco tempo. Tente novamente em alguns minutos." };
 
+  const contratoDados = { inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
   const codigo = `BAAS-${hoje.replace(/-/g, "")}-${randomUUID().slice(0, 4).toUpperCase()}`;
   const { error } = await supabase.from("setup_parcelas").insert(
     parcelas.map((p) => ({
-      contrato_codigo: codigo,
-      cliente_nome: cliente,
-      cliente_cnpj: input.cliente_cnpj.trim().slice(0, 30) || null,
+      contrato_codigo: codigo, cliente_nome: cliente, cliente_cnpj: cnpj,
       num_conta: input.num_conta.trim().slice(0, 30) || null,
-      parcela_num: p.n,
-      parcelas_total: parcelas.length,
-      valor: p.valor,
-      vencimento: p.vencimento,
-      comercial,
-      comercial_email: user.email ?? null,
-      anexo_url: anexo || null,
+      parcela_num: p.n, parcelas_total: parcelas.length, valor: p.valor, vencimento: p.vencimento,
+      comercial: autor.nome, comercial_email: autor.user.email ?? null,
+      anexo_path: input.anexo_path, contrato_dados: contratoDados,
       observacao: input.observacao.trim().slice(0, 1000) || null,
     }))
   );
@@ -73,9 +117,8 @@ export async function enviarContratoBaaS(input: {
   const total = parcelas.reduce((s, p) => s + p.valor, 0);
   await avisarSlack(
     `:inbox_tray: *Novo BaaS aguardando conferência* — ${cliente}\n` +
-      `Setup ${brl(total)} em ${parcelas.length} parcela(s): ` +
-      parcelas.map((p) => `${brl(p.valor)} em ${dataBR(p.vencimento)}`).join(" · ") +
-      `\nComercial: ${comercial} · Contrato ${codigo}`
+      `Setup ${brl(total)} em ${parcelas.length} parcela(s): ` + parcelas.map((p) => `${brl(p.valor)} em ${dataBR(p.vencimento)}`).join(" · ") +
+      `\nIntroducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
   );
   return { error: null, codigo };
 }

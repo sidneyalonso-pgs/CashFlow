@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { PageHeader } from "@/components/PageHeader";
 import { SetupBoard } from "./SetupBoard";
 
@@ -10,11 +11,20 @@ export default async function SetupPage() {
     supabase.from("setup_parcelas").select("*").in("status", ["aguardando_conferencia", "provisionada"]).order("vencimento"),
     supabase.from("bank_accounts").select("id, bank_name, nickname").order("bank_name"),
   ]);
+  const lista = (parcelas ?? []) as any[];
+  const svc = createServiceRoleClient();
+  const contratos: Record<string, string> = {};
+  for (const p of lista) {
+    if (p.anexo_path && !contratos[p.contrato_codigo]) {
+      const { data } = await svc.storage.from("contratos-baas").createSignedUrl(p.anexo_path, 3600);
+      if (data?.signedUrl) contratos[p.contrato_codigo] = data.signedUrl;
+    }
+  }
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   return (
     <div>
       <PageHeader title="Débitos de setup" subtitle="Parcelas de setup do BaaS: conferência do contrato e fila de débitos" />
-      <SetupBoard parcelas={(parcelas ?? []) as any[]} contas={contas ?? []} hoje={hoje} />
+      <SetupBoard parcelas={lista} anexos={contratos} contas={contas ?? []} hoje={hoje} />
     </div>
   );
 }

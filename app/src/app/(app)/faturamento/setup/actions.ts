@@ -27,6 +27,36 @@ export async function confirmarContrato(contrato: string) {
   ]);
   if (!cat || !empresa) return { error: "Categoria Setup ou empresa não encontrada." };
 
+  // cadastra o cliente no Faturamento BaaS (combo) se ainda não existir pelo CNPJ
+  const h = parcelas[0];
+  const dados: any = h.contrato_dados;
+  let clienteId: string | null = null;
+  let avisoCliente = "";
+  if (dados && h.cliente_cnpj) {
+    const { data: ja } = await supabase.from("billing_clients").select("id, razao").eq("cnpj", h.cliente_cnpj).maybeSingle();
+    if (ja) {
+      clienteId = ja.id;
+      avisoCliente = `Cliente já existia no Faturamento (${ja.razao}); cadastro mantido sem alterações.`;
+    } else {
+      const primeira = (l: any[] | undefined) => Number(l?.[0]?.valor ?? 0);
+      const { data: novo, error: eCli } = await supabase.from("billing_clients").insert({
+        razao: h.cliente_nome, cnpj: h.cliente_cnpj, num_conta: h.num_conta, conta: h.num_conta, agencia: "0001",
+        contrato: true, modelo: "combo", status: "ativo", frequencia: "mensal",
+        introducer_nome: dados.introducer?.nome ?? null, introducer_cnpj: dados.introducer?.cnpj || null,
+        faixas_mens: {
+          master: primeira(dados.master), manut_sub: primeira(dados.sub), sub_pj: Number(dados.taxa_abertura ?? 0),
+          conta_pa_pf: 0, pix: 0, ted: 0, dia_venc: 10, repasse_perc: 0, parceiro: dados.introducer?.nome ?? "",
+          inicio_cobranca: dados.inicio_cobranca, mens_master_faixas: dados.master, mens_sub_faixas: dados.sub,
+          repasses_produto: dados.introducer?.repasses ?? [],
+        },
+        notes: `Cadastrado automaticamente do contrato ${h.contrato_codigo} (comercial: ${h.comercial}). PIX/TED a definir.`,
+      }).select("id").single();
+      if (eCli || !novo) return { error: "Falha ao cadastrar o cliente no Faturamento: " + (eCli?.message ?? "") };
+      clienteId = novo.id;
+      avisoCliente = "Cliente cadastrado no Faturamento BaaS.";
+    }
+  }
+
   for (const p of parcelas) {
     const { data: rev, error } = await supabase.from("revenues").insert({
       company_id: empresa.id,
@@ -43,13 +73,14 @@ export async function confirmarContrato(contrato: string) {
     }).select("id").single();
     if (error || !rev) return { error: error?.message ?? "Falha ao criar a receita." };
     const { error: e2 } = await supabase.from("setup_parcelas")
-      .update({ status: "provisionada", revenue_id: rev.id, updated_at: new Date().toISOString() }).eq("id", p.id);
+      .update({ status: "provisionada", revenue_id: rev.id, billing_client_id: clienteId, updated_at: new Date().toISOString() }).eq("id", p.id);
     if (e2) return { error: e2.message };
   }
   const total = parcelas.reduce((s, p) => s + Number(p.valor), 0);
-  await avisarSlack(`:white_check_mark: *BaaS conferido e provisionado* — ${parcelas[0].cliente_nome}: ${brl(total)} em ${parcelas.length} parcela(s). Débitos na fila de Setup.`);
+  await avisarSlack(`:white_check_mark: *BaaS conferido e provisionado* — ${parcelas[0].cliente_nome}: ${brl(total)} em ${parcelas.length} parcela(s). Débitos na fila de Setup. ${avisoCliente}`);
   atualizar();
-  return { error: null };
+  revalidatePath("/faturamento/clientes");
+  return { error: null, aviso: avisoCliente };
 }
 
 export async function cancelarContrato(contrato: string) {

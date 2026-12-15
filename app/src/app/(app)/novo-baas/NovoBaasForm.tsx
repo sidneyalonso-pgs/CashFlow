@@ -1,13 +1,44 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { enviarContratoBaaS } from "./actions";
+import { createClient } from "@/lib/supabase/client";
+import { enviarContratoBaaS, prepararUploadContrato } from "./actions";
+import { PRODUTOS_REPASSE, type FaixaMes, type Repasse } from "./produtos";
 
 const campo = "w-full rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm";
 const rotulo = "block text-xs font-medium text-ps-muted mb-1";
+const secao = "text-sm font-semibold text-ps-ink";
+const link = "text-sm text-ps-navy underline";
+const vazia = (): FaixaMes => ({ de: "", ate: "", valor: "" });
+
+function Faixas({ faixas, onChange }: { faixas: FaixaMes[]; onChange: (f: FaixaMes[]) => void }) {
+  const set = (i: number, k: keyof FaixaMes, v: string) => onChange(faixas.map((f, j) => (j === i ? { ...f, [k]: v } : f)));
+  return (
+    <div className="space-y-2">
+      {faixas.map((f, i) => (
+        <div key={i} className="flex flex-wrap gap-2 items-center text-sm">
+          <span className="text-ps-muted">Do mês</span>
+          <input type="number" min="1" className={campo + " !w-20"} value={f.de} onChange={(e) => set(i, "de", e.target.value)} />
+          <span className="text-ps-muted">ao mês</span>
+          <input type="number" min="1" className={campo + " !w-20"} placeholder="em diante" value={f.ate} onChange={(e) => set(i, "ate", e.target.value)} />
+          <span className="text-ps-muted">R$</span>
+          <input type="number" step="0.01" min="0" className={campo + " !w-28"} value={f.valor} onChange={(e) => set(i, "valor", e.target.value)} />
+          {faixas.length > 1 && <button type="button" className="text-xs text-ps-muted" onClick={() => onChange(faixas.filter((_, j) => j !== i))}>remover</button>}
+        </div>
+      ))}
+      <button type="button" className={link} onClick={() => onChange([...faixas, vazia()])}>+ Adicionar faixa</button>
+      <p className="text-xs text-ps-muted">Deixe "ao mês" em branco na última faixa para valer daí em diante. Mês 1 é o mês de início da cobrança.</p>
+    </div>
+  );
+}
 
 export function NovoBaasForm() {
   const [parcelas, setParcelas] = useState([{ valor: "", vencimento: "" }]);
+  const [master, setMaster] = useState<FaixaMes[]>([vazia()]);
+  const [sub, setSub] = useState<FaixaMes[]>([vazia()]);
+  const [temIntro, setTemIntro] = useState(false);
+  const [repasses, setRepasses] = useState<Repasse[]>([{ produto: "", perc: "" }]);
+  const [arquivo, setArquivo] = useState<File | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [codigo, setCodigo] = useState<string | null>(null);
   const [pendente, start] = useTransition();
@@ -16,35 +47,53 @@ export function NovoBaasForm() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const v = (n: string) => String(f.get(n) ?? "");
+    if (!arquivo) return setErro("Anexe o PDF do contrato.");
+    if (arquivo.type !== "application/pdf" || arquivo.size > 15 * 1024 * 1024) return setErro("O contrato deve ser um PDF de até 15 MB.");
+    setErro(null);
     start(async () => {
+      const prep = await prepararUploadContrato();
+      if (prep.error || !prep.path || !prep.token) return setErro(prep.error ?? "Falha ao preparar o envio.");
+      const { error: upErr } = await createClient().storage.from("contratos-baas").uploadToSignedUrl(prep.path, prep.token, arquivo, { contentType: "application/pdf" });
+      if (upErr) return setErro("Não foi possível enviar o PDF. Tente novamente.");
       const r = await enviarContratoBaaS({
-        cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"),
-        num_conta: v("num_conta"), anexo_url: v("anexo_url"), observacao: v("observacao"), parcelas,
+        cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"), num_conta: v("num_conta"), observacao: v("observacao"),
+        anexo_path: prep.path, inicio_cobranca: v("inicio_cobranca"), master, sub, taxa_abertura: v("taxa_abertura"),
+        tem_introducer: temIntro, introducer_nome: v("introducer_nome"), introducer_cnpj: v("introducer_cnpj"), repasses, parcelas,
       });
       if (r.error) setErro(r.error);
-      else { setErro(null); setCodigo(r.codigo ?? "ok"); }
+      else setCodigo(r.codigo ?? "ok");
     });
   }
 
   if (codigo)
     return (
       <div className="text-sm text-ps-ink space-y-3">
-        <p className="font-medium">Enviado. O financeiro vai conferir e provisionar.</p>
-        {codigo !== "ok" && <p className="text-ps-muted">Código do contrato: {codigo}</p>}
-        <button className="text-ps-navy underline" onClick={() => { setCodigo(null); setParcelas([{ valor: "", vencimento: "" }]); }}>Enviar outro contrato</button>
+        <p className="font-medium">Enviado. O financeiro vai conferir e cadastrar no Faturamento.</p>
+        <p className="text-ps-muted">Código do contrato: {codigo}</p>
+        <button className={link} onClick={() => { setCodigo(null); setArquivo(null); setParcelas([{ valor: "", vencimento: "" }]); setMaster([vazia()]); setSub([vazia()]); setTemIntro(false); setRepasses([{ produto: "", perc: "" }]); }}>Enviar outro contrato</button>
       </div>
     );
 
   return (
-    <form onSubmit={enviar} className="space-y-4">
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div><label className={rotulo}>Cliente (razão social)</label><input name="cliente_nome" required className={campo} /></div>
-        <div><label className={rotulo}>CNPJ</label><input name="cliente_cnpj" className={campo} /></div>
+    <form onSubmit={enviar} className="space-y-6">
+      <div className="space-y-3">
+        <h2 className={secao}>Cliente</h2>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div><label className={rotulo}>Razão social</label><input name="cliente_nome" required className={campo} /></div>
+          <div><label className={rotulo}>CNPJ</label><input name="cliente_cnpj" required className={campo} /></div>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div><label className={rotulo}>Nº da conta a debitar (se já existir)</label><input name="num_conta" className={campo} /></div>
+          <div><label className={rotulo}>Início da cobrança (mês 1)</label><input name="inicio_cobranca" type="month" required className={campo} /></div>
+        </div>
+        <div>
+          <label className={rotulo}>Contrato assinado (PDF, até 15 MB)</label>
+          <input type="file" accept="application/pdf" required className="text-sm" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+        </div>
       </div>
-      <div><label className={rotulo}>Nº da conta a debitar (se já existir)</label><input name="num_conta" className={campo} /></div>
 
-      <fieldset className="space-y-2">
-        <legend className={rotulo}>Parcelas de setup</legend>
+      <div className="space-y-3">
+        <h2 className={secao}>Setup (parcelas a debitar)</h2>
         {parcelas.map((p, i) => (
           <div key={i} className="flex gap-2 items-center">
             <span className="text-xs text-ps-muted w-6">{i + 1}.</span>
@@ -55,10 +104,45 @@ export function NovoBaasForm() {
             {parcelas.length > 1 && <button type="button" className="text-xs text-ps-muted" onClick={() => setParcelas(parcelas.filter((_, j) => j !== i))}>remover</button>}
           </div>
         ))}
-        {parcelas.length < 24 && <button type="button" className="text-sm text-ps-navy underline" onClick={() => setParcelas([...parcelas, { valor: "", vencimento: "" }])}>+ Adicionar parcela</button>}
-      </fieldset>
+        {parcelas.length < 24 && <button type="button" className={link} onClick={() => setParcelas([...parcelas, { valor: "", vencimento: "" }])}>+ Adicionar parcela</button>}
+      </div>
 
-      <div><label className={rotulo}>Link do contrato ou do e-mail de alinhamento (opcional)</label><input name="anexo_url" type="url" placeholder="https://" className={campo} /></div>
+      <div className="space-y-3">
+        <h2 className={secao}>Mensalidades</h2>
+        <div><label className={rotulo}>Conta Master</label><Faixas faixas={master} onChange={setMaster} /></div>
+        <div><label className={rotulo}>Subcontas (por subconta)</label><Faixas faixas={sub} onChange={setSub} /></div>
+        <div className="max-w-xs"><label className={rotulo}>Taxa de abertura de conta (R$)</label><input name="taxa_abertura" type="number" step="0.01" min="0" className={campo} /></div>
+      </div>
+
+      <div className="space-y-3">
+        <h2 className={secao}>Introducer</h2>
+        <div className="flex gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" checked={!temIntro} onChange={() => setTemIntro(false)} /> Não tem</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={temIntro} onChange={() => setTemIntro(true)} /> Tem introducer</label>
+        </div>
+        {temIntro && (
+          <div className="space-y-3">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div><label className={rotulo}>Nome do introducer</label><input name="introducer_nome" className={campo} /></div>
+              <div><label className={rotulo}>CNPJ do introducer</label><input name="introducer_cnpj" className={campo} /></div>
+            </div>
+            <label className={rotulo}>% de repasse e sobre qual produto</label>
+            {repasses.map((r, i) => (
+              <div key={i} className="flex gap-2 items-center">
+                <input type="number" step="0.01" min="0" max="100" placeholder="%" className={campo + " !w-24"} value={r.perc}
+                  onChange={(e) => setRepasses(repasses.map((x, j) => (j === i ? { ...x, perc: e.target.value } : x)))} />
+                <select className={campo} value={r.produto} onChange={(e) => setRepasses(repasses.map((x, j) => (j === i ? { ...x, produto: e.target.value } : x)))}>
+                  <option value="">Selecione o produto</option>
+                  {Object.entries(PRODUTOS_REPASSE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+                {repasses.length > 1 && <button type="button" className="text-xs text-ps-muted" onClick={() => setRepasses(repasses.filter((_, j) => j !== i))}>remover</button>}
+              </div>
+            ))}
+            <button type="button" className={link} onClick={() => setRepasses([...repasses, { produto: "", perc: "" }])}>+ Adicionar produto</button>
+          </div>
+        )}
+      </div>
+
       <div><label className={rotulo}>Observações</label><textarea name="observacao" rows={3} className={campo} /></div>
       {erro && <p className="text-sm text-red-600">{erro}</p>}
       <button disabled={pendente} className="rounded-full bg-ps-navy text-white px-5 py-2 text-sm disabled:opacity-60">{pendente ? "Enviando…" : "Enviar para o financeiro"}</button>

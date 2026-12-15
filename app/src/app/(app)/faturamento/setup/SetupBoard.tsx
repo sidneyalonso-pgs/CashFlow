@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { confirmarContrato, cancelarContrato, debitarParcela, reagendarParcela } from "./actions";
 
-type Parcela = { id: string; contrato_codigo: string; cliente_nome: string; num_conta: string | null; parcela_num: number; parcelas_total: number; valor: number; vencimento: string; comercial: string; anexo_url: string | null; observacao: string | null; status: string };
+type Parcela = { id: string; contrato_codigo: string; cliente_nome: string; num_conta: string | null; parcela_num: number; parcelas_total: number; valor: number; vencimento: string; comercial: string; anexo_url: string | null; observacao: string | null; status: string; contrato_dados?: any };
 const brl = (n: number) => Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 const btn = "rounded-full border border-ps-navy/20 px-3 py-1 text-xs hover:bg-ps-bg-2 disabled:opacity-50";
 
-export function SetupBoard({ parcelas, contas, hoje }: { parcelas: Parcela[]; contas: Array<{ id: string; bank_name: string; nickname: string | null }>; hoje: string }) {
+export function SetupBoard({ parcelas, anexos, contas, hoje }: { parcelas: Parcela[]; anexos: Record<string, string>; contas: Array<{ id: string; bank_name: string; nickname: string | null }>; hoje: string }) {
   const router = useRouter();
   const [pendente, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
@@ -41,13 +41,14 @@ export function SetupBoard({ parcelas, contas, hoje }: { parcelas: Parcela[]; co
                     <p className="font-medium text-ps-ink">{h.cliente_nome} <span className="text-xs text-ps-muted">· {c}</span></p>
                     <p className="text-xs text-ps-muted">Comercial: {h.comercial}{h.num_conta ? ` · Conta ${h.num_conta}` : ""}</p>
                     {h.observacao && <p className="text-xs text-ps-muted mt-1">{h.observacao}</p>}
-                    {h.anexo_url && <a href={h.anexo_url} target="_blank" rel="noopener noreferrer" className="text-xs text-ps-navy underline">Abrir contrato / e-mail</a>}
+                    {anexos[c] && <a href={anexos[c]} target="_blank" rel="noopener noreferrer" className="text-xs text-ps-navy underline">Abrir contrato (PDF)</a>}
                   </div>
                   <div className="flex gap-2 items-start">
                     <button className={btn} disabled={pendente} onClick={() => rodar(() => confirmarContrato(c))}>Confirmar e provisionar</button>
                     <button className={btn} disabled={pendente} onClick={() => confirm("Cancelar este contrato?") && rodar(() => cancelarContrato(c))}>Cancelar</button>
                   </div>
                 </div>
+                <Resumo d={h.contrato_dados} />
                 <ul className="mt-2 text-sm">
                   {ps.map((p) => <li key={p.id}>Parcela {p.parcela_num}/{p.parcelas_total}: {brl(p.valor)} em {dataBR(p.vencimento)}</li>)}
                 </ul>
@@ -97,6 +98,21 @@ export function SetupBoard({ parcelas, contas, hoje }: { parcelas: Parcela[]; co
         </div>
         <p className="text-xs text-ps-muted mt-2">A data ao lado vale para "Debitado" (vazia = hoje) e para "Reagendar" (novo vencimento).</p>
       </section>
+    </div>
+  );
+}
+
+const PROD: Record<string, string> = { mensalidade_master: "mensalidade Master", mensalidade_sub: "mensalidade subcontas", taxa_abertura: "taxa de abertura", pix_ted: "PIX e TED" };
+function Resumo({ d }: { d?: any }) {
+  if (!d) return null;
+  const fx = (l: any[]) => (l ?? []).map((f) => `mês ${f.de}${f.ate ? "–" + f.ate : "+"}: ${brl(f.valor)}`).join(" · ") || "—";
+  return (
+    <div className="mt-2 text-xs text-ps-muted space-y-0.5">
+      <p>Início da cobrança: {String(d.inicio_cobranca).split("-").reverse().join("/")}</p>
+      <p>Mensalidade Master: {fx(d.master)}</p>
+      <p>Mensalidade subcontas: {fx(d.sub)}</p>
+      <p>Taxa de abertura: {brl(d.taxa_abertura ?? 0)}</p>
+      <p>Introducer: {d.introducer ? `${d.introducer.nome} — ${d.introducer.repasses.map((r: any) => `${r.perc}% ${PROD[r.produto] ?? r.produto}`).join(", ")}` : "não"}</p>
     </div>
   );
 }
