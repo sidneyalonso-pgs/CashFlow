@@ -1,230 +1,356 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-function Icon({ path }: { path: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 shrink-0">
-      <path d={path} />
-    </svg>
-  );
-}
-
-type Section = { label: string | null; icon?: string; items: Array<{ href: string; label: string; icon: string }> };
-
-const NAV_SECTIONS: Section[] = [
-  {
-    label: null,
-    items: [
-      { href: "/", label: "Visão geral", icon: "M3 11.5 12 4l9 7.5M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" },
-      { href: "/operacao", label: "Minha Operação", icon: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" },
-      { href: "/cash-flow", label: "Cash Flow", icon: "M3 17 9 11l4 4 8-8M21 7h-6M21 7v6" },
-      { href: "/pagamentos", label: "Pagamentos", icon: "M2 7h20v12H2V7Zm0 4h20M6 15h4" },
-      { href: "/receitas", label: "Receitas", icon: "M12 2v20M17 5.5c0-1.5-2-2.5-5-2.5s-5 1.2-5 3 2 2.7 5 3 5 1.3 5 3-2 3-5 3-5-1-5-2.5" },
-    ],
-  },
-  {
-    label: "Operações",
-    items: [
-      { href: "/operacoes/central-piloto", label: "Central Piloto", icon: "M12 2v6m0 8v6m10-10h-6M8 12H2m15.5-7.5-4.2 4.2m-6.6 6.6-4.2 4.2m14.9 0-4.2-4.2M8.9 8.9 4.7 4.7" },
-    ],
-  },
-  {
-    label: "Faturamento",
-    icon: "M9 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M9 7h6M9 12h6M9 16h4",
-    items: [
-      { href: "/faturamento", label: "Faturamento", icon: "M9 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M9 7h6M9 12h6M9 16h4" },
-      { href: "/novo-baas", label: "Novo contrato BaaS", icon: "M12 5v14m-7-7h14" },
-      { href: "/novo-baas/meus", label: "Meus contratos", icon: "M7 3h7l4 4v14H7V3Zm7 0v4h4M9 12h6M9 16h4" },
-      { href: "/faturamento/setup", label: "Débitos de setup", icon: "M12 8v8m-4-4h8M4 6h16v12H4z" },
-      { href: "/faturamento/notas-debito", label: "Notas de débito", icon: "M7 3h7l4 4v14H7V3Zm7 0v4h4M9 12h6M9 16h6" },
-    ],
-  },
-  {
-    label: "Financeiro",
-    icon: "M7 16l-4-4m0 0l4-4m-4 4h18M17 8l4 4m0 0l-4 4m4-4H3",
-    items: [
-      { href: "/transferencias", label: "Transferências", icon: "M7 16l-4-4m0 0l4-4m-4 4h18M17 8l4 4m0 0l-4 4m4-4H3" },
-      { href: "/investimentos", label: "Investimentos", icon: "M4 19h16M7 19v-6m5 6V8m5 11v-9" },
-      { href: "/conciliacao", label: "Conciliação", icon: "M4 21V10l8-6 8 6v11M9 21v-6h6v6M4 10h16" },
-    ],
-  },
-  {
-    label: "Análise",
-    icon: "M4 19h16M7 19v-6m5 6V8m5 11v-9",
-    items: [
-      { href: "/movimentacoes", label: "Extrato geral", icon: "M7 4v11M7 15 3.5 11.5M7 15l3.5-3.5M17 20V9M17 9l3.5 3.5M17 9l-3.5 3.5" },
-      { href: "/fpa", label: "FP&A", icon: "M4 4h16v16H4V4Zm3 4h2m3 0h7M7 12h2m3 0h4m-9 4h2m3 0h7" },
-      { href: "/relatorios", label: "Relatórios", icon: "M7 3h7l4 4v14H7V3Zm7 0v4h4M9 12h6M9 16h6" },
-    ],
-  },
-  {
-    label: "Sistema",
-    icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z",
-    items: [
-      { href: "/cadastros", label: "Cadastros", icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" },
-      { href: "/configuracoes", label: "Configurações", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8-3a8 8 0 0 0-.15-1.5l2-1.5-2-3.4-2.3.9a8 8 0 0 0-2.6-1.5L14.5 2h-5l-.45 2.5a8 8 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5A8 8 0 0 0 4 12a8 8 0 0 0 .15 1.5l-2 1.5 2 3.4 2.3-.9a8 8 0 0 0 2.6 1.5L9.5 22h5l.45-2.5a8 8 0 0 0 2.6-1.5l2.3.9 2-3.4-2-1.5A8 8 0 0 0 20 12Z" },
-    ],
-  },
-];
-
-const STORAGE_KEY = "ps-sidebar-collapsed";
-const ALL_HREFS = NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.href));
-
-// entre hrefs que compartilham prefixo (ex: /faturamento e /faturamento/notas-debito),
-// o match mais especifico e' quem fica ativo
-function isActive(pathname: string | null, href: string) {
-  if (!pathname) return false;
-  if (href === "/") return pathname === "/";
-  if (pathname !== href && !pathname.startsWith(href + "/")) return false;
-  const moreSpecific = ALL_HREFS.some(
-    (other) => other !== href && other.length > href.length && (pathname === other || pathname.startsWith(other + "/"))
-  );
-  return !moreSpecific;
-}
-
-const BARRA = "before:absolute before:-left-3 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r before:bg-ps-mint";
+import { Portal } from "./Portal";
+import { Icon } from "./nav/icons";
+import { useNav } from "./nav/NavProvider";
+import { destinoAtivo, type IconeNome, type NavItem, type NavLeaf } from "@/lib/navigation/config";
 
 /**
- * O papel "diretoria" só enxerga a Posição Executiva, e "piloto" só a Central Piloto — não
- * adianta oferecer caminho que o servidor vai barrar. O bloqueio de verdade está no middleware.
+ * Sidebar 2.0 (padrão Forja). Lê tudo de lib/navigation/config.ts, já filtrado pelo perfil — o
+ * mesmo filtro da paleta de comandos e dos favoritos. Esconder item não é controle de acesso:
+ * quem barra a rota é o middleware.
  *
- * Grupos com mais de um item viram sanfona: um aberto por vez, e o grupo da tela atual abre sozinho.
+ * Aberto (248px): grupos com título, submenus em sanfona (um aberto por vez; o da rota atual abre
+ * sozinho), favoritos, busca. Recolhido (68px): só os módulos, com tooltip; módulo com submenu
+ * abre um flyout à direita, fora da área de rolagem.
  */
-export function Sidebar({ role }: { role?: string | null }) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
-  const pathname = usePathname();
-  const secoes: Section[] =
-    role === "diretoria"
-      ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/") })).filter((s) => s.items.length)
-      : role === "comercial"
-      ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/novo-baas" || i.href === "/novo-baas/meus") })).filter((s) => s.items.length)
-      : role === "piloto"
-      ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/operacoes/central-piloto") })).filter((s) => s.items.length)
-      : NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/") })).filter((s) => s.items.length);
 
-  const ehGrupo = (s: Section) => !!s.label && s.items.length > 1;
-  const grupoAtivo = secoes.find((s) => ehGrupo(s) && s.items.some((i) => isActive(pathname, i.href)))?.label ?? null;
+const FOCO = "outline-none focus-visible:ring-2 focus-visible:ring-[#86EDC0]";
+const BARRA = "before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-full before:bg-[#86EDC0]";
+
+type Tip = { label: string; top: number; left: number };
+type Fly = { id: string; top: number; left: number };
+
+function Flyout({ item, pos, ativoId, gatilho, onClose }: { item: NavItem & { children?: NavLeaf[] }; pos: Fly; ativoId?: string; gatilho: HTMLElement | null; onClose: (devolverFoco: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(pos.top);
+
+  // mantém o flyout inteiro dentro da janela (sem cortar no rodapé)
+  useLayoutEffect(() => {
+    const h = ref.current?.offsetHeight ?? 0;
+    setTop(Math.max(8, Math.min(pos.top, window.innerHeight - h - 8)));
+  }, [pos.top, item.id]);
 
   useEffect(() => {
-    setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
+    ref.current?.querySelector("a")?.focus();
+    const fora = (e: MouseEvent) => {
+      const alvo = e.target as Node;
+      if (!ref.current?.contains(alvo) && !gatilho?.contains(alvo)) onClose(false);
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose(true);
+      }
+    };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", tecla);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  return (
+    <Portal>
+      <div ref={ref} style={{ top, left: pos.left, maxHeight: "calc(100vh - 16px)" }} className="fixed z-[70] min-w-[230px] overflow-y-auto rounded-xl border border-[#E0E8E5] bg-white p-2 text-[#18352F] shadow-[0_12px_36px_rgba(16,47,42,0.18)] print:hidden">
+        <nav aria-label={item.label}>
+          <p className="px-3 pb-1.5 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#657A74]">{item.label}</p>
+          <ul>
+            {item.children?.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={c.href}
+                  onClick={() => onClose(false)}
+                  aria-current={ativoId === c.id ? "page" : undefined}
+                  className={`block rounded-lg px-3 py-2.5 text-[13px] transition-colors ${FOCO} focus-visible:ring-[#46aa84] ${ativoId === c.id ? "bg-[#E7F4EE] font-semibold text-[#176448]" : "hover:bg-[#F1F6F4]"}`}
+                >
+                  {c.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </Portal>
+  );
+}
+
+function Painel({ compacto, drawer }: { compacto: boolean; drawer?: boolean }) {
+  const { grupos, favoritos, toggleCollapsed, abrirPaleta, fecharMobile } = useNav();
+  const pathname = usePathname();
+  const ativo = destinoAtivo(pathname)?.destino ?? null;
+  const [aberto, setAberto] = useState<string | null>(ativo?.item.children ? ativo.item.id : null);
+  const [maisFav, setMaisFav] = useState(false);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [fly, setFly] = useState<Fly | null>(null);
+  const gatilho = useRef<HTMLElement | null>(null);
+
   // ao navegar, abre o grupo da tela atual (e fecha o anterior)
   useEffect(() => {
-    if (grupoAtivo) setAberto(grupoAtivo);
-  }, [grupoAtivo]);
+    if (ativo?.item.children) setAberto(ativo.item.id);
+  }, [ativo?.item.id, ativo?.item.children]);
 
-  function toggle() {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
-  }
+  // trocar de rota, recolher/expandir ou redimensionar fecha flyout e tooltip
+  useEffect(() => {
+    setFly(null);
+    setTip(null);
+  }, [pathname, compacto]);
+  useEffect(() => {
+    const fechar = () => {
+      setFly(null);
+      setTip(null);
+    };
+    window.addEventListener("resize", fechar);
+    return () => window.removeEventListener("resize", fechar);
+  }, []);
 
-  const linkPlano = (item: Section["items"][number]) => {
-    const active = isActive(pathname, item.href);
+  const mostrarTip = (e: React.SyntheticEvent<HTMLElement>, label: string) => {
+    if (!compacto) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2, left: r.right + 10 });
+  };
+  const tipProps = (label: string) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => mostrarTip(e, label),
+    onFocus: (e: React.FocusEvent<HTMLElement>) => mostrarTip(e, label),
+    onMouseLeave: () => setTip(null),
+    onBlur: () => setTip(null),
+  });
+
+  const dimensao = compacto ? "h-11 justify-center" : "h-10 gap-3 px-3";
+  const classeItem = (ativoDireto: boolean, pai = false) =>
+    `relative flex w-full items-center rounded-lg text-[13.5px] transition-colors motion-reduce:transition-none ${FOCO} ${dimensao} ${
+      ativoDireto ? `bg-[#24594B] font-semibold text-[#86EDC0] ${BARRA}` : pai ? `font-semibold text-[#86EDC0] hover:bg-white/[0.06] ${BARRA}` : "text-[#D3E3DD] hover:bg-white/[0.06]"
+    }`;
+
+  const linkSimples = (key: string, href: string, label: string, icon: IconeNome, ehAtivo: boolean, dica?: string) => (
+    <Link key={key} href={href} aria-current={ehAtivo ? "page" : undefined} aria-label={compacto ? label : undefined} title={!compacto ? dica : undefined} className={classeItem(ehAtivo)} {...(compacto ? tipProps(label) : {})}>
+      <Icon name={icon} />
+      {!compacto && <span className="min-w-0 flex-1 truncate">{label}</span>}
+    </Link>
+  );
+
+  const itemGrupo = (it: NavItem & { children?: NavLeaf[] }) => {
+    const temAtivo = ativo?.item.id === it.id;
+    const idLista = `sub-${it.id}`;
+    if (compacto) {
+      const aberta = fly?.id === it.id;
+      return (
+        <button
+          key={it.id}
+          type="button"
+          aria-label={it.label}
+          aria-expanded={aberta}
+          aria-controls={undefined}
+          className={classeItem(temAtivo)}
+          {...tipProps(it.label)}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            gatilho.current = el;
+            const r = el.getBoundingClientRect();
+            setTip(null);
+            setFly(aberta ? null : { id: it.id, top: r.top, left: r.right + 8 });
+          }}
+        >
+          <Icon name={it.icon} />
+        </button>
+      );
+    }
+    const aberta = aberto === it.id;
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        title={collapsed ? item.label : undefined}
-        aria-current={active ? "page" : undefined}
-        className={`relative flex items-center gap-3 px-4 py-3.5 rounded-xl text-[15px] transition-colors ${
-          active ? `bg-white/10 text-white font-medium ${BARRA}` : "text-white/70 hover:bg-white/5 hover:text-white"
-        } ${collapsed ? "justify-center" : ""}`}
-      >
-        <Icon path={item.icon} />
-        {!collapsed && <span>{item.label}</span>}
-      </Link>
+      <div key={it.id}>
+        <button type="button" aria-expanded={aberta} aria-controls={idLista} onClick={() => setAberto(aberta ? null : it.id)} className={classeItem(false, temAtivo)}>
+          <Icon name={it.icon} />
+          <span className="min-w-0 flex-1 truncate text-left">{it.label}</span>
+          <Icon name="chevD" className={`h-3.5 w-3.5 opacity-70 transition-transform motion-reduce:transition-none ${aberta ? "rotate-180" : ""}`} />
+        </button>
+        <div id={idLista} aria-hidden={!aberta} className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${aberta ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+          <div className="overflow-hidden">
+            <ul className="my-1 ml-[21px] space-y-0.5 border-l border-white/15 pl-2.5">
+              {it.children?.map((c) => {
+                const ehAtivo = ativo?.id === c.id;
+                return (
+                  <li key={c.id}>
+                    <Link
+                      href={c.href}
+                      tabIndex={aberta ? 0 : -1}
+                      aria-current={ehAtivo ? "page" : undefined}
+                      className={`flex h-9 items-center rounded-md px-3 text-[13px] transition-colors motion-reduce:transition-none ${FOCO} ${ehAtivo ? "bg-white/10 font-semibold text-[#86EDC0]" : "text-[#B9D0C8] hover:bg-white/[0.06] hover:text-[#D3E3DD]"}`}
+                    >
+                      <span className="truncate">{c.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </div>
     );
   };
 
-  return (
-    <aside
-      className={`${
-        collapsed ? "w-16" : "w-64"
-      } shrink-0 sticky top-0 self-start h-screen bg-ps-navy text-white flex flex-col transition-[width] duration-200 overflow-x-hidden overflow-y-auto`}
-    >
-      <div className="pointer-events-none absolute -top-24 -left-16 w-64 h-64 rounded-full bg-ps-green/10 blur-3xl" />
+  const itemFly = fly ? grupos.flatMap((g) => g.items).find((i) => i.id === fly.id) : null;
+  const tituloRecolher = compacto ? "Expandir menu" : "Recolher menu";
 
-      <div className="relative px-3 h-[132px] border-b border-white/10 flex items-center justify-center">
-        {!collapsed && (
-          <div className="inline-flex flex-col items-end">
-            <img src="/logos/pagsmile-logo-transparent.png" alt="PagSmile" className="h-10" />
-            <p className="-mt-1 text-[13px] text-white/60 font-mono tracking-[0.2em] uppercase">Treasury</p>
-          </div>
+  return (
+    <>
+      {/* marca + controle de recolhimento */}
+      <div className={`flex h-[72px] shrink-0 items-center border-b border-white/10 ${compacto ? "justify-center px-0" : "gap-2 px-4"}`}>
+        {compacto ? (
+          <span className="block h-9 w-9 overflow-hidden" aria-label="Pagsmile Treasury" role="img">
+            <img src="/logos/pagsmile-logo-transparent.png" alt="" className="h-9 w-auto max-w-none" />
+          </span>
+        ) : (
+          <>
+            <div className="min-w-0 flex-1">
+              <img src="/logos/pagsmile-logo-transparent.png" alt="Pagsmile" className="h-8 w-auto" />
+              <p className="mt-0.5 pl-px font-mono text-[10px] uppercase tracking-[0.3em] text-[#9DBBB1]">Treasury</p>
+            </div>
+            <button type="button" onClick={drawer ? fecharMobile : toggleCollapsed} aria-label={drawer ? "Fechar menu" : "Recolher menu"} title={drawer ? "Fechar menu" : "Recolher menu"} className={`grid h-8 w-8 place-items-center rounded-lg text-[#D3E3DD] hover:bg-white/10 ${FOCO}`}>
+              <Icon name={drawer ? "x" : "panelLeft"} />
+            </button>
+          </>
         )}
-        <button
-          onClick={toggle}
-          title={collapsed ? "Expandir menu" : "Recolher menu"}
-          aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
-          className={`text-white/60 hover:text-white hover:bg-white/10 rounded-ps-sm p-1.5 transition-colors ${collapsed ? "mx-auto" : "absolute top-2 right-2"}`}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`w-4 h-4 transition-transform ${collapsed ? "rotate-180" : ""}`}>
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </button>
       </div>
 
-      <nav className="relative flex-1 px-3 py-6 space-y-2" aria-label="Menu principal">
-        {secoes.map((section, idx) => {
-          // menu recolhido, item solto ou grupo de um item só: link direto
-          if (collapsed || !ehGrupo(section)) {
-            return (
-              <div key={section.label ?? `secao-${idx}`} className={`space-y-2 ${idx > 0 && collapsed ? "pt-2 mt-2 border-t border-white/10" : ""}`}>
-                {section.items.map(linkPlano)}
-              </div>
-            );
-          }
-          const aberta = aberto === section.label;
-          const temAtivo = section.label === grupoAtivo;
-          const idGrupo = `grupo-${idx}`;
-          return (
-            <div key={section.label}>
-              <button
-                type="button"
-                aria-expanded={aberta}
-                aria-controls={idGrupo}
-                onClick={() => setAberto(aberta ? null : section.label)}
-                className={`relative flex w-full items-center gap-3 px-4 py-3.5 rounded-xl text-[15px] transition-colors ${
-                  temAtivo ? `text-white font-medium ${BARRA}` : "text-white/70 hover:bg-white/5 hover:text-white"
-                } ${aberta ? "bg-white/5" : ""}`}
-              >
-                <Icon path={section.icon ?? section.items[0].icon} />
-                <span className="flex-1 text-left">{section.label}</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`w-4 h-4 shrink-0 text-white/50 transition-transform motion-reduce:transition-none ${aberta ? "rotate-180" : ""}`} aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
+      {/* busca */}
+      <div className={`shrink-0 pt-3.5 pb-2 ${compacto ? "px-3" : "px-2.5"}`}>
+        {compacto ? (
+          <button type="button" onClick={abrirPaleta} aria-label="Buscar no Treasury (Ctrl K)" aria-keyshortcuts="Control+K Meta+K" className={`grid h-11 w-full place-items-center rounded-lg border border-white/15 bg-white/[0.04] text-[#D3E3DD] hover:bg-white/10 ${FOCO}`} {...tipProps("Buscar (Ctrl K)")}>
+            <Icon name="search" />
+          </button>
+        ) : (
+          <button type="button" onClick={abrirPaleta} aria-keyshortcuts="Control+K Meta+K" className={`flex h-10 w-full items-center gap-2.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 text-left text-[12.5px] text-[#B9D0C8] hover:bg-white/10 ${FOCO}`}>
+            <Icon name="search" className="h-[17px] w-[17px]" />
+            <span className="flex-1 truncate">Buscar no Treasury</span>
+            <kbd className="rounded border border-white/20 px-1.5 py-0.5 font-sans text-[10px] text-[#9DBBB1]">Ctrl K</kbd>
+          </button>
+        )}
+      </div>
+
+      {/* só esta área rola; marca, busca e rodapé ficam parados */}
+      <nav
+        aria-label="Menu principal"
+        onScroll={() => {
+          setTip(null);
+          setFly(null);
+        }}
+        className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 [scrollbar-color:#386358_transparent] [scrollbar-width:thin] ${compacto ? "px-3" : "px-2.5"}`}
+      >
+        {!compacto && favoritos.length > 0 && (
+          <div className="mt-3">
+            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-[#9DBBB1]">Favoritos</p>
+            <div className="space-y-0.5">{(maisFav ? favoritos : favoritos.slice(0, 5)).map((d) => linkSimples(`fav-${d.id}`, d.href, d.label, d.icon, ativo?.id === d.id, d.contexto))}</div>
+            {favoritos.length > 5 && (
+              <button type="button" onClick={() => setMaisFav((v) => !v)} className={`mt-1 w-full rounded-md px-3 py-1.5 text-left text-[12px] text-[#9DBBB1] hover:text-[#D3E3DD] ${FOCO}`}>
+                {maisFav ? "Ver menos" : `Ver mais (${favoritos.length - 5})`}
               </button>
-              <div id={idGrupo} className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${aberta ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                <div className="overflow-hidden">
-                  <ul className="ml-[28px] mt-1.5 mb-1.5 space-y-1 border-l border-white/10 pl-3">
-                    {section.items.map((item) => {
-                      const active = isActive(pathname, item.href);
-                      return (
-                        <li key={item.href}>
-                          <Link
-                            href={item.href}
-                            tabIndex={aberta ? 0 : -1}
-                            aria-current={active ? "page" : undefined}
-                            className={`block rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                              active ? "bg-white/10 text-white font-medium" : "text-white/60 hover:bg-white/5 hover:text-white"
-                            }`}
-                          >
-                            {item.label}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              </div>
+            )}
+          </div>
+        )}
+
+        {grupos.map((g, i) => (
+          <div key={g.id} className={compacto ? (i === 0 ? "pt-1" : "mt-2.5 border-t border-white/10 pt-2.5") : "mt-5 first:mt-3"}>
+            {!compacto && <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-[#9DBBB1]">{g.label}</p>}
+            <div className={compacto ? "space-y-1" : "space-y-0.5"}>
+              {g.items.map((it) => (it.children ? itemGrupo(it) : linkSimples(it.id, it.href!, it.label, it.icon, ativo?.id === it.id)))}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </nav>
-    </aside>
+
+      {/* rodapé (não aparece na gaveta mobile) */}
+      {!drawer && (
+        <div className={`shrink-0 border-t border-white/10 py-2 ${compacto ? "px-3" : "px-2.5"}`}>
+          <button type="button" onClick={toggleCollapsed} aria-label={tituloRecolher} className={`flex w-full items-center rounded-lg text-[13px] text-[#B9D0C8] transition-colors hover:bg-white/[0.06] hover:text-[#D3E3DD] ${FOCO} ${compacto ? "h-11 justify-center" : "h-10 gap-3 px-3"}`} {...(compacto ? tipProps(tituloRecolher) : {})}>
+            <Icon name={compacto ? "panelRight" : "panelLeft"} />
+            {!compacto && <span>Recolher menu</span>}
+          </button>
+        </div>
+      )}
+
+      {tip && compacto && (
+        <Portal>
+          <div role="tooltip" style={{ top: tip.top, left: tip.left }} className="pointer-events-none fixed z-[80] -translate-y-1/2 whitespace-nowrap rounded-md bg-[#18352F] px-2.5 py-1.5 text-xs text-white shadow-lg print:hidden">
+            {tip.label}
+          </div>
+        </Portal>
+      )}
+      {fly && itemFly && (
+        <Flyout
+          item={itemFly}
+          pos={fly}
+          ativoId={ativo?.id}
+          gatilho={gatilho.current}
+          onClose={(devolverFoco) => {
+            setFly(null);
+            if (devolverFoco) gatilho.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Gaveta do mobile: sobreposição com foco contido, Esc e clique fora fecham. */
+function Gaveta() {
+  const { fecharMobile } = useNav();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const anterior = document.activeElement as HTMLElement | null;
+    const focaveis = () => Array.from(ref.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])') ?? []).filter((el) => el.offsetParent !== null);
+    focaveis()[0]?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        fecharMobile();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const lista = focaveis();
+      if (lista.length === 0) return;
+      const primeiro = lista[0];
+      const ultimo = lista[lista.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && document.activeElement === ultimo) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    };
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("keydown", tecla);
+      anterior?.focus?.();
+    };
+  }, [fecharMobile]);
+
+  return (
+    <div className="fixed inset-0 z-[60] md:hidden print:hidden" role="dialog" aria-modal="true" aria-label="Menu de navegação">
+      <div className="absolute inset-0 bg-[#0a1f1c]/60" onClick={fecharMobile} aria-hidden="true" />
+      <aside ref={ref} className="relative flex h-full w-[280px] max-w-[85vw] flex-col bg-[#123A35] text-[#D3E3DD] shadow-2xl">
+        <Painel compacto={false} drawer />
+      </aside>
+    </div>
+  );
+}
+
+export function Sidebar() {
+  const { collapsed, pronto, mobileOpen } = useNav();
+  return (
+    <>
+      <aside
+        aria-label="Menu lateral"
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col self-start bg-[#123A35] text-[#D3E3DD] md:flex print:hidden ${collapsed ? "w-[68px]" : "w-[248px]"} ${pronto ? "transition-[width] duration-200 motion-reduce:transition-none" : ""} supports-[height:100dvh]:h-[100dvh]`}
+      >
+        <Painel compacto={collapsed} />
+      </aside>
+      {mobileOpen && <Gaveta />}
+    </>
   );
 }

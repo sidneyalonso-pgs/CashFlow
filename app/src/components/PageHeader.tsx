@@ -1,4 +1,4 @@
-import { BackLink } from "./BackLink";
+import { Breadcrumb } from "./nav/Breadcrumb";
 
 // Todos os botões do cabeçalho seguem o mesmo formato (pílula), qualquer que seja o estilo de origem
 export const ACOES_PILULA = "[&_a]:!rounded-full [&_button]:!rounded-full";
@@ -28,12 +28,12 @@ export function PageHeader({
 }) {
   return (
     <>
-      <div className="sticky top-[-40px] z-20 -mx-8 -mt-8 mb-2 bg-ps-navy print:static print:bg-transparent print:mx-0 print:mt-0">
-        <div className="relative px-8 pt-[50px] pb-3 min-h-[132px] print:min-h-0 print:pt-0">
+      <div className="sticky top-[-40px] z-20 -mx-8 -mt-8 mb-2 bg-[#123A35] print:static print:bg-transparent print:mx-0 print:mt-0">
+        <div className="relative px-8 max-md:pl-[72px] pt-[50px] pb-3 min-h-[132px] print:min-h-0 print:pt-0">
           <div className="relative">
-            {/* deriva o destino do endereço: tela interna nova já nasce com saída */}
-            <div className="absolute bottom-full left-0 print:hidden">
-              <BackLink />
+            {/* migalhas pelo endereço real + favorito: tela interna nova já nasce com navegação */}
+            <div className="absolute bottom-full left-0 mb-1.5 max-w-[calc(100vw-120px)] print:hidden">
+              <Breadcrumb />
             </div>
             <h1 className="text-[28px] leading-8 font-semibold tracking-tight text-white print:text-ps-ink">{title}</h1>
             {subtitle && (

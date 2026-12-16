@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/Sidebar";
 import { Topbar } from "@/components/Topbar";
+import { NavProvider } from "@/components/nav/NavProvider";
+import { CommandPalette } from "@/components/nav/CommandPalette";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
@@ -29,11 +31,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="app-shell flex min-h-screen bg-ps-bg">
-      <Sidebar role={perfil?.role} />
-      <div className="flex-1 flex flex-col bg-ps-navy min-w-0">
-        <Topbar userEmail={user.email} userName={perfil?.full_name} />
-        <main className="flex-1 p-8 bg-ps-bg rounded-tl-[24px]">{children}</main>
-      </div>
+      <NavProvider role={perfil?.role} userId={user.id}>
+        <Sidebar />
+        <div className="flex-1 flex flex-col bg-[#123A35] min-w-0">
+          <Topbar userEmail={user.email} userName={perfil?.full_name} />
+          <main className="flex-1 p-8 bg-ps-bg rounded-tl-[24px] max-md:rounded-tl-none">{children}</main>
+        </div>
+        <CommandPalette />
+      </NavProvider>
     </div>
   );
 }
