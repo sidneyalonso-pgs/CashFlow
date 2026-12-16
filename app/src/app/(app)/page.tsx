@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatBRL } from "@/lib/calculations/money";
 import { buildCapacity, type CompanyCapacity } from "@/lib/calculations/executiveCash";
@@ -34,6 +35,10 @@ export default async function PosicaoExecutivaPage({
   searchParams: { company_id?: string; dias?: string };
 }) {
   const supabase = createClient();
+  // A Visão geral saiu do menu. Só a diretoria continua com esta tela (Posição Executiva); os demais perfis vão para a Minha Operação.
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: perfil } = user ? await supabase.from("profiles").select("role").eq("id", user.id).single() : { data: null };
+  if (perfil?.role !== "diretoria") redirect("/operacao");
   const companyId = searchParams.company_id;
   const dias = HORIZONTES.some((h) => String(h.dias) === searchParams.dias) ? Number(searchParams.dias) : 30;
   const horizonte = HORIZONTES.find((h) => h.dias === dias)!;

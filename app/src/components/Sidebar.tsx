@@ -93,7 +93,7 @@ export function Sidebar({ role }: { role?: string | null }) {
       ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/novo-baas" || i.href === "/novo-baas/meus") })).filter((s) => s.items.length)
       : role === "piloto"
       ? NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href === "/operacoes/central-piloto") })).filter((s) => s.items.length)
-      : NAV_SECTIONS;
+      : NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/") })).filter((s) => s.items.length);
 
   useEffect(() => {
     setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { Toolbar } from "@/components/Toolbar";
 import { InfoTip } from "@/components/InfoTip";
-import { ResumoCard } from "./ResumoCard";
+import { ResumoFaixa, Campo } from "./ResumoCard";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { formatBRL, sumMoney } from "@/lib/calculations/money";
 import { getWeekBuckets, getMonthBuckets, getQuarterBuckets, shiftDay, type Bucket } from "@/lib/calculations/cashflowPeriods";
@@ -353,67 +353,65 @@ export default async function CashFlowPage({
             </div>
         }
       >
-        <AutoSubmitForm className="flex flex-wrap gap-3 mb-6">
+        <AutoSubmitForm className="flex flex-wrap items-end gap-4 mb-5 rounded-ps border border-ps-navy/10 bg-white px-4 py-3 shadow-ps-sm">
           {/* marca a empresa atual como "anterior" para o próximo envio — é o que permite
               diferenciar troca de empresa de "todas as contas" escolhido de propósito */}
           <input type="hidden" name="prev_company_id" defaultValue={companyId ?? ""} />
-          <select name="company_id" defaultValue={companyId ?? ""} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
+          <Campo rotulo="Empresa"><select name="company_id" defaultValue={companyId ?? ""} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
             <option value="">Todas as empresas</option>
             {(companies ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.trade_name || c.legal_name}
               </option>
             ))}
-          </select>
-          <select name="bank_account_id" defaultValue={rawBankAccountId ?? "todas"} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
+          </select></Campo>
+          <Campo rotulo="Conta"><select name="bank_account_id" defaultValue={rawBankAccountId ?? "todas"} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
             <option value="todas">Todas as contas</option>
             {(allBankAccounts ?? []).map((a: any) => (
               <option key={a.id} value={a.id}>
                 {a.nickname ?? a.bank_name}
               </option>
             ))}
-          </select>
-          <select name="visao" defaultValue={granularity} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
+          </select></Campo>
+          <Campo rotulo="Visão"><select name="visao" defaultValue={granularity} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
             <option value="semana">Por semana</option>
             <option value="mes">Por mês</option>
             <option value="trimestre">Por trimestre</option>
-          </select>
-          <select name="pagamentos" defaultValue={projetado ? "ambos" : "realizados"} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
+          </select></Campo>
+          <Campo rotulo="Saldo"><select name="pagamentos" defaultValue={projetado ? "ambos" : "realizados"} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
             <option value="realizados">Saldo realizado</option>
             <option value="ambos">Saldo projetado (+ provisões)</option>
-          </select>
+          </select></Campo>
           {granularity === "semana" && (
-            <select name="mes" defaultValue={month} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
+            <Campo rotulo="Mês"><select name="mes" defaultValue={month} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
               {monthOptions.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
                 </option>
               ))}
-            </select>
+            </select></Campo>
           )}
-          <select name="ano" defaultValue={year} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
+          <Campo rotulo="Ano"><select name="ano" defaultValue={year} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
             {yearOptions.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
-          </select>
+          </select></Campo>
         </AutoSubmitForm>
       </Toolbar>
 
-      {/* Os seis cartões fecham a conta: inicial + receitas + outras entradas − despesas − outras saídas = final */}
-      <div className="flex flex-wrap gap-3 mb-3">
-        <ResumoCard icone="saldo" label={`Saldo C/C inicial (${formatShort(rangeStart)})`} value={formatBRL(openingBalance)} />
-        <ResumoCard icone="entrada" tom="entrada" label="Receitas" value={formatBRL(somaCol("inReceitas"))} />
-        <ResumoCard icone="entrada" tom="entrada" label="Outras entradas" value={formatBRL(somaCol("inTransf").plus(somaCol("inResgates")))} />
-        <ResumoCard icone="saida" tom="saida" label="Despesas" value={formatBRL(somaCol("outDespesas"))} />
-        <ResumoCard icone="saida" tom="saida" label="Outras saídas" value={formatBRL(somaCol("outTransf").plus(somaCol("outAplic")))} />
-        <ResumoCard
-          icone="carteira"
-          label={`${projetado ? "Saldo C/C projetado" : "Saldo C/C"} (${formatShort(rangeEnd)})`}
-          value={formatBRL(closingBalance)}
-        />
-      </div>
+      {/* A faixa fecha a conta: inicial + receitas + outras entradas − despesas − outras saídas = final */}
+      <ResumoFaixa
+        itens={[
+          { rotulo: `Saldo inicial (${formatShort(rangeStart)})`, valor: formatBRL(openingBalance) },
+          { rotulo: "Receitas", valor: formatBRL(somaCol("inReceitas")), tom: "entrada", operador: "+" },
+          { rotulo: "Outras entradas", valor: formatBRL(somaCol("inTransf").plus(somaCol("inResgates"))), tom: "entrada", operador: "+" },
+          { rotulo: "Despesas", valor: formatBRL(somaCol("outDespesas")), tom: "saida", operador: "−" },
+          { rotulo: "Outras saídas", valor: formatBRL(somaCol("outTransf").plus(somaCol("outAplic"))), tom: "saida", operador: "−" },
+          { rotulo: `${projetado ? "Saldo projetado" : "Saldo final"} (${formatShort(rangeEnd)})`, valor: formatBRL(closingBalance), destaque: true, operador: "=" },
+        ]}
+      />
 
       {(!totalProvInflows.isZero() || !totalProvOutflows.isZero()) && (
         <p className="flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-ps-muted mb-6">
