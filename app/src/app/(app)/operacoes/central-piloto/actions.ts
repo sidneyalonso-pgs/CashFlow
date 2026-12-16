@@ -7,7 +7,7 @@ import {
   COMPONENTES,
   ORIGEM_APURADA,
   ORIGEM_PROJECAO,
-  HORIZONTE_PROJECAO,
+  horizonteProjecao,
   hojeBR,
   mesesEntre,
   r2,
@@ -138,7 +138,7 @@ async function recalcularProjecao(
 ) {
   const mesIni = refData.slice(0, 7);
   // do mês de refData até o horizonte: todos os meses são refeitos com a média atual
-  for (const mesRef of mesesEntre(mesIni, HORIZONTE_PROJECAO)) {
+  for (const mesRef of mesesEntre(mesIni, horizonteProjecao())) {
     // apaga pelo mês de REFERÊNCIA, não pela data do caixa: a referência do fim do mês cai no mês seguinte
     await svc.from("revenues").delete().eq("company_id", companyId).eq("origem", ORIGEM_PROJECAO).eq("origem_ref", mesRef);
 

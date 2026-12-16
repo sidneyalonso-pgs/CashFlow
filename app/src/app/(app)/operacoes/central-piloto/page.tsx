@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
-import { HORIZONTE_PROJECAO, hojeBR, mesesEntre, proximoDiaUtil, totalDe } from "@/lib/calculations/centralPiloto";
+import { horizonteProjecao, hojeBR, mesesEntre, proximoDiaUtil, totalDe } from "@/lib/calculations/centralPiloto";
 import { planejarProjecao, ultimasApuracoes } from "./projecao";
 import { ReceitaDiaTable, type ReceitaDiaRow } from "./ReceitaDiaTable";
 import { ProjecaoButton } from "./ProjecaoButton";
@@ -56,7 +56,7 @@ export default async function CentralPilotoPage({
   const projecaoPorReferencia = new Map((plano?.dias ?? []).map((p) => [p.referencia, p]));
   const mesAtual = hoje.slice(0, 7);
   for (const mes of mesesEntre(dateFrom.slice(0, 7), dateTo.slice(0, 7))) {
-    if (mes <= mesAtual || mes > HORIZONTE_PROJECAO) continue;
+    if (mes <= mesAtual || mes > horizonteProjecao(hoje)) continue;
     const outro = await planejarProjecao(supabase, company.id, `${mes}-01`, hoje);
     for (const p of outro?.dias ?? []) projecaoPorReferencia.set(p.referencia, p);
   }

@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import { companyLabel } from "@/lib/format";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -66,6 +67,8 @@ export default async function RevenuesPage({
   if (searchParams.company_id) query = query.eq("company_id", searchParams.company_id);
   if (searchParams.category_id) query = query.eq("category_id", searchParams.category_id);
   if (searchParams.status) query = query.eq("status", searchParams.status);
+  // Data de corte: histórico anterior fica salvo mas não aparece; a receber continua visível
+  query = query.or(`expected_date.gte.${DATA_CORTE},realized_date.gte.${DATA_CORTE},status.neq.recebida`);
   if (searchParams.date_from) query = query.gte("expected_date", searchParams.date_from);
   if (searchParams.date_to) query = query.lte("expected_date", searchParams.date_to);
 

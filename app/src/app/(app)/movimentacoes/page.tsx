@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import { companyLabel } from "@/lib/format";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -32,6 +33,10 @@ export default async function MovementsPage({
     .from("investments")
     .select("id, tipo, product, applied_amount, applied_date, companies(legal_name, trade_name), bank_accounts(bank_name, nickname)")
     .order("applied_date", { ascending: false });
+
+  // Data de corte: histórico anterior fica salvo mas não aparece
+  payQuery = payQuery.or(`due_date.gte.${DATA_CORTE},effective_payment_date.gte.${DATA_CORTE},status.not.in.(pago,cancelado)`);
+  invQuery = invQuery.gte("applied_date", DATA_CORTE);
 
   if (searchParams.company_id) {
     payQuery = payQuery.eq("company_id", searchParams.company_id);

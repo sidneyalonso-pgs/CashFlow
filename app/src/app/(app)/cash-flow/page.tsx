@@ -1,3 +1,4 @@
+import { DATA_CORTE, CORTE_ANO, CORTE_MES } from "@/lib/corte";
 import type Decimal from "decimal.js";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,11 +61,15 @@ export default async function CashFlowPage({
     : "realizados";
 
   const today = new Date();
-  const year = Number(searchParams.ano) || today.getFullYear();
-  const month = Number(searchParams.mes) || today.getMonth() + 1;
+  // Data de corte: nenhum período anterior a ela é exibido (histórico fica só no banco)
+  const year = Math.max(Number(searchParams.ano) || today.getFullYear(), CORTE_ANO);
+  const month = year === CORTE_ANO ? Math.max(Number(searchParams.mes) || today.getMonth() + 1, CORTE_MES) : Number(searchParams.mes) || today.getMonth() + 1;
 
-  const buckets: Bucket[] =
-    granularity === "semana" ? getWeekBuckets(year, month) : granularity === "mes" ? getMonthBuckets(year) : getQuarterBuckets(year);
+  const buckets: Bucket[] = (
+    granularity === "semana" ? getWeekBuckets(year, month) : granularity === "mes" ? getMonthBuckets(year) : getQuarterBuckets(year)
+  )
+    .filter((b) => b.end >= DATA_CORTE)
+    .map((b) => (b.start < DATA_CORTE ? { ...b, start: DATA_CORTE } : b));
 
   const rangeStart = buckets[0].start;
   const rangeEnd = buckets[buckets.length - 1].end;
@@ -317,8 +322,8 @@ export default async function CashFlowPage({
   const monthOptions = Array.from({ length: 12 }, (_, i) => ({
     value: i + 1,
     label: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"][i],
-  }));
-  const yearOptions = Array.from({ length: 5 }, (_, i) => today.getFullYear() - 2 + i);
+  })).filter((m) => year > CORTE_ANO || m.value >= CORTE_MES);
+  const yearOptions = Array.from({ length: 5 }, (_, i) => today.getFullYear() - 2 + i).filter((y) => y >= CORTE_ANO);
 
   // colunas sem nenhum movimento no período inteiro ficam ocultas (menos ruído na tabela)
   const mostraInTransf = !somaCol("inTransf").isZero();

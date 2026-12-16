@@ -112,8 +112,23 @@ export function valoresDoDia(medias: Record<CompKey, number>, referencia: string
   return out;
 }
 
-/** Último mês de referência que a projeção da Central cobre (a média é refeita a cada apuração lançada). */
-export const HORIZONTE_PROJECAO = "2026-12";
+/** Quantos meses à frente (contando o mês corrente) a projeção da Central cobre. A média é refeita a cada apuração lançada. */
+export const MESES_HORIZONTE = 3;
+
+/** Último mês com feriados bancários cadastrados em FERIADOS_BANCARIOS. A projeção não passa dele, para não prever em dia que o banco não opera sem avisar. */
+export const CALENDARIO_ATE = "2027-12";
+
+/** Último mês de referência da projeção: móvel (mês corrente + MESES_HORIZONTE - 1), limitado ao calendário cadastrado. */
+export function horizonteProjecao(hoje: string = hojeBR()): string {
+  let [a, m] = hoje.split("-").map(Number);
+  m += MESES_HORIZONTE - 1;
+  while (m > 12) {
+    m -= 12;
+    a++;
+  }
+  const alvo = `${a}-${String(m).padStart(2, "0")}`;
+  return alvo > CALENDARIO_ATE ? CALENDARIO_ATE : alvo;
+}
 
 /** Meses "AAAA-MM" de ini a fim, inclusive. */
 export function mesesEntre(ini: string, fim: string): string[] {
