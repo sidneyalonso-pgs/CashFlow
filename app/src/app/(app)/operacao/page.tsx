@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { formatBRL } from "@/lib/calculations/money";
 import { companyLabel } from "@/lib/format";
+import { FilhosDrawer, type FilhoView } from "./FilhosDrawer";
 import { diasUteisEntre, hojeBR, proximoDia, proximoDiaUtil } from "@/lib/calculations/centralPiloto";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ async function todas<T = any>(
 
 type Prio = "critica" | "atencao" | "info";
 type Tipo = "pagamentos" | "recebimentos" | "extratos" | "conciliacao" | "setup" | "piloto";
-type Filho = { chave: string; texto: string; detalhe: string; href: string };
+type Filho = FilhoView;
 type Pendencia = {
   id: string;
   tipo: Tipo;
@@ -198,6 +199,16 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
     texto: `${p.suppliers?.legal_name ?? "—"}${p.description ? " · " + p.description : ""}${dica ? "  ⚑ possível pagamento no extrato" : ""}`,
     detalhe: `${dataBR(p.due_date)} · ${formatBRL(Number(p.gross_amount))}${empDe(p) ? " · " + empDe(p) : ""}`,
     href: `/pagamentos/${p.id}`,
+    pag: {
+      id: p.id,
+      valor: Number(p.gross_amount),
+      vencimento: p.due_date,
+      contaId: p.paying_bank_account_id ?? null,
+      fornecedor: p.suppliers?.legal_name ?? "—",
+      descricao: p.description ?? "",
+      empresa: empresaNome.get(p.company_id) ?? "",
+      dica: !!dica,
+    },
   });
 
   // vencido com possível pagamento no extrato: só sugestão; nada é baixado sem confirmação do usuário
@@ -486,6 +497,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
       : PRIO_ORDEM[a.prio] - PRIO_ORDEM[b.prio] || (b.valor ?? 0) - (a.valor ?? 0)
   );
 
+  const contasOpcoes = contas.map((c: any) => ({ id: c.id as string, nome: `${nomeConta(c)}${empresaNome.get(c.company_id) ? " · " + empresaNome.get(c.company_id) : ""}` }));
   const criticas = P.filter((p) => p.prio === "critica").length;
   const comPend = P.length;
   const horaAtual = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
@@ -667,24 +679,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
                       <strong className="text-ps-ink">Por que está aqui:</strong> {p.motivo}
                     </p>
                     {p.filhos.length > 0 && (
-                      <ul className="divide-y divide-ps-navy/5 rounded-ps-sm border border-ps-navy/10 bg-white text-sm">
-                        {p.filhos.map((f) => (
-                          <li key={f.chave} className="flex items-center justify-between gap-3 px-3 py-1.5">
-                            <Link href={f.href} className="truncate text-ps-ink hover:underline">
-                              {f.texto}
-                            </Link>
-                            <span className="shrink-0 text-xs text-ps-muted tabular-nums">{f.detalhe}</span>
-                          </li>
-                        ))}
-                        {p.qtd > p.filhos.length && (
-                          <li className="px-3 py-1.5 text-xs text-ps-muted">
-                            Mostrando {p.filhos.length} de {p.qtd}.{" "}
-                            <Link href={p.href} className="underline">
-                              Ver todos
-                            </Link>
-                          </li>
-                        )}
-                      </ul>
+                      <FilhosDrawer filhos={p.filhos} contas={contasOpcoes} qtd={p.qtd} href={p.href} motivo={p.motivo} />
                     )}
                     <Link href={p.href} className="md:hidden inline-block rounded-full bg-ps-navy text-white text-xs font-medium px-3 py-1.5">
                       {p.acao}
