@@ -131,7 +131,7 @@ export function Sidebar({ role }: { role?: string | null }) {
         href={item.href}
         title={collapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
-        className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[15px] transition-colors ${
+        className={`relative flex items-center gap-3 px-4 py-3.5 rounded-xl text-[15px] transition-colors ${
           active ? `bg-white/10 text-white font-medium ${BARRA}` : "text-white/70 hover:bg-white/5 hover:text-white"
         } ${collapsed ? "justify-center" : ""}`}
       >
@@ -168,12 +168,12 @@ export function Sidebar({ role }: { role?: string | null }) {
         </button>
       </div>
 
-      <nav className="relative flex-1 px-3 py-4 space-y-1" aria-label="Menu principal">
+      <nav className="relative flex-1 px-3 py-6 space-y-2" aria-label="Menu principal">
         {secoes.map((section, idx) => {
           // menu recolhido, item solto ou grupo de um item só: link direto
           if (collapsed || !ehGrupo(section)) {
             return (
-              <div key={section.label ?? `secao-${idx}`} className={`space-y-1 ${idx > 0 && collapsed ? "pt-2 mt-2 border-t border-white/10" : ""}`}>
+              <div key={section.label ?? `secao-${idx}`} className={`space-y-2 ${idx > 0 && collapsed ? "pt-2 mt-2 border-t border-white/10" : ""}`}>
                 {section.items.map(linkPlano)}
               </div>
             );
@@ -188,7 +188,7 @@ export function Sidebar({ role }: { role?: string | null }) {
                 aria-expanded={aberta}
                 aria-controls={idGrupo}
                 onClick={() => setAberto(aberta ? null : section.label)}
-                className={`relative flex w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-[15px] transition-colors ${
+                className={`relative flex w-full items-center gap-3 px-4 py-3.5 rounded-xl text-[15px] transition-colors ${
                   temAtivo ? `text-white font-medium ${BARRA}` : "text-white/70 hover:bg-white/5 hover:text-white"
                 } ${aberta ? "bg-white/5" : ""}`}
               >
@@ -200,7 +200,7 @@ export function Sidebar({ role }: { role?: string | null }) {
               </button>
               <div id={idGrupo} className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${aberta ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                 <div className="overflow-hidden">
-                  <ul className="ml-[26px] mt-1 mb-1 space-y-0.5 border-l border-white/10 pl-3">
+                  <ul className="ml-[28px] mt-1.5 mb-1.5 space-y-1 border-l border-white/10 pl-3">
                     {section.items.map((item) => {
                       const active = isActive(pathname, item.href);
                       return (
@@ -209,7 +209,7 @@ export function Sidebar({ role }: { role?: string | null }) {
                             href={item.href}
                             tabIndex={aberta ? 0 : -1}
                             aria-current={active ? "page" : undefined}
-                            className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+                            className={`block rounded-lg px-3 py-2.5 text-sm transition-colors ${
                               active ? "bg-white/10 text-white font-medium" : "text-white/60 hover:bg-white/5 hover:text-white"
                             }`}
                           >
