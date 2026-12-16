@@ -147,19 +147,18 @@ export default async function PosicaoExecutivaPage({
   return (
     <div className="space-y-6 print:space-y-4">
       {/* cabeçalho */}
-      <div className="-mx-8 -mt-8 bg-[#123A35] print:bg-transparent print:mx-0 print:mt-0">
+      <div className="-mx-8 -mt-8 bg-ps-bg shadow-[0_1px_0_#E0E8E5] print:shadow-none print:bg-transparent print:mx-0 print:mt-0">
         {/* mesma geometria do PageHeader: usuário e logo do menu em y = 36px */}
         <div className="relative px-8 pt-[34px] pb-3 min-h-[96px] print:min-h-0 print:pt-0">
           <div className="relative">
-            <p className="absolute bottom-full left-0 mb-1.5 whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.16em] text-white/60 print:static print:text-ps-navy">
+            <p className="absolute bottom-full left-0 mb-1.5 whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.16em] text-ps-muted print:static print:text-ps-navy">
               Pagsmile · Tesouraria
             </p>
-            <h1 className="text-2xl font-light tracking-tight text-white print:text-ps-ink">
-              Posição Executiva de <span className="text-ps-mint font-medium print:text-ps-ink">Recursos</span>
+            <h1 className="text-2xl font-light tracking-tight text-ps-ink">
+              Posição Executiva de <span className="text-[#177750] font-medium">Recursos</span>
             </h1>
           </div>
         </div>
-        <div className="h-4 bg-ps-bg rounded-tl-[24px] print:hidden" />
       </div>
 
       <div className="flex items-start justify-between gap-6 flex-wrap">

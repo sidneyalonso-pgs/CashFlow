@@ -522,14 +522,14 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
         subtitle="O que precisa de ação hoje, em ordem de prioridade."
         meta={
           <>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">{diaExtenso}</span>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">Atualizado às {horaAtual}</span>
+            <span className="rounded-full border border-[#E0E8E5] bg-white px-3 py-1 text-xs text-ps-ink/80">{diaExtenso}</span>
+            <span className="rounded-full border border-[#E0E8E5] bg-white px-3 py-1 text-xs text-ps-ink/80">Atualizado às {horaAtual}</span>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-medium ${criticas ? "bg-red-500/25 text-red-100" : "bg-white/10 text-white/85"}`}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${criticas ? "border border-red-200 bg-red-50 text-red-700" : "border border-[#E0E8E5] bg-white text-ps-ink/80"}`}
             >
               {criticas ? `● ${criticas} ${criticas === 1 ? "crítica" : "críticas"}` : "Sem críticas"}
             </span>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
+            <span className="rounded-full border border-[#E0E8E5] bg-white px-3 py-1 text-xs text-ps-ink/80">
               {comPend} {comPend === 1 ? "pendência" : "pendências"}
             </span>
           </>

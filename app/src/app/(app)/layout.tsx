@@ -33,9 +33,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app-shell flex min-h-screen bg-ps-bg">
       <NavProvider role={perfil?.role} userId={user.id}>
         <Sidebar />
-        <div className="flex-1 flex flex-col bg-[#123A35] min-w-0">
+        <div className="flex-1 flex flex-col bg-ps-bg min-w-0">
           <Topbar userEmail={user.email} userName={perfil?.full_name} />
-          <main className="flex-1 p-8 bg-ps-bg rounded-tl-[24px] max-md:rounded-tl-none">{children}</main>
+          <main className="flex-1 p-8 bg-ps-bg">{children}</main>
         </div>
         <CommandPalette />
       </NavProvider>

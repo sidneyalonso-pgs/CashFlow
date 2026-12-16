@@ -20,17 +20,17 @@ export function Breadcrumb() {
   const fav = destino ? ehFavorito(destino.id) : false;
 
   return (
-    <nav aria-label="Você está em" className="flex items-center gap-1.5 text-xs text-white/70 print:hidden">
+    <nav aria-label="Você está em" className="flex items-center gap-1.5 text-xs text-ps-muted print:hidden">
       <ol className="flex min-w-0 items-center gap-1.5">
         {itens.map((m, i) => (
           <li key={`${m.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
-            {i > 0 && <Icon name="chevR" className="h-3 w-3 text-white/40" />}
+            {i > 0 && <Icon name="chevR" className="h-3 w-3 text-ps-muted/60" />}
             {m.href ? (
-              <Link href={m.href} className="truncate rounded hover:text-[#86EDC0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#86EDC0]">
+              <Link href={m.href} className="truncate rounded hover:text-[#177750] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#177750]">
                 {m.label}
               </Link>
             ) : (
-              <span className={`truncate ${i === itens.length - 1 ? "font-medium text-white/90" : ""}`} aria-current={i === itens.length - 1 ? "page" : undefined}>
+              <span className={`truncate ${i === itens.length - 1 ? "font-medium text-ps-ink" : ""}`} aria-current={i === itens.length - 1 ? "page" : undefined}>
                 {m.label}
               </span>
             )}
@@ -44,7 +44,7 @@ export function Breadcrumb() {
           aria-pressed={fav}
           aria-label={fav ? "Remover dos favoritos" : "Fixar nos favoritos"}
           title={fav ? "Remover dos favoritos" : "Fixar nos favoritos"}
-          className={`ml-1 grid h-6 w-6 place-items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#86EDC0] ${fav ? "text-[#86EDC0]" : "text-white/50 hover:text-[#86EDC0]"}`}
+          className={`ml-1 grid h-6 w-6 place-items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#177750] ${fav ? "text-[#177750]" : "text-ps-muted/70 hover:text-[#177750]"}`}
         >
           <Icon name="star" className="h-4 w-4" fill={fav} />
         </button>
