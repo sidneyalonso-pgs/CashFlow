@@ -16,7 +16,7 @@ export function ProjecaoButton({ companyId }: { companyId: string }) {
         onClick={() =>
           start(async () => {
             const r = await recalcularProjecaoCentral(companyId);
-            setMsg(r.error ?? "Projeção refeita até dezembro.");
+            setMsg(r.error ?? "Projeção refeita.");
             router.refresh();
           })
         }

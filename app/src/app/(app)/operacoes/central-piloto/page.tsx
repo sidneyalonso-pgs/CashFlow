@@ -126,6 +126,9 @@ export default async function CentralPilotoPage({
         actions={
           <div className="flex items-center gap-3">
             <ProjecaoButton companyId={company.id} />
+            <Link href="/operacoes/central-piloto/importar" className="bg-white border border-ps-navy/15 text-ps-ink text-sm font-medium rounded-ps-sm px-4 py-2 hover:bg-ps-bg-2 transition-colors">
+              Importar apuração
+            </Link>
             <Link
               href="/operacoes/central-piloto/relatorio"
               className="bg-ps-navy text-white text-sm font-medium rounded-full px-4 py-2 hover:bg-ps-navy-700 transition-colors"
