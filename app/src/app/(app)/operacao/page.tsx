@@ -227,8 +227,8 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
         valor,
         qtd: vencidos.length,
         motivo: `Vencimento anterior a hoje e sem baixa. ${comDica.size} com possível pagamento no extrato (conferir); ${vencidos.length - comDica.size} sem evidência no extrato importado. Sem baixa não significa inadimplência: pode faltar apenas registrar.`,
-        href: "/pagamentos?status=em_aberto",
-        acao: "Revisar",
+        href: "/pagamentos/baixa-em-massa?vencidos=1",
+        acao: "Dar baixa",
         filhos: vencidos.slice(0, 10).map((p) => filhoPag(p, comDica.has(p.id))),
       });
     }
