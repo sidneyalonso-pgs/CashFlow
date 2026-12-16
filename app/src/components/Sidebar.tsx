@@ -145,7 +145,7 @@ export function Sidebar({ role }: { role?: string | null }) {
     <aside
       className={`${
         collapsed ? "w-16" : "w-64"
-      } shrink-0 relative bg-ps-navy text-white min-h-screen flex flex-col transition-all duration-200 overflow-hidden`}
+      } shrink-0 sticky top-0 self-start h-screen bg-ps-navy text-white flex flex-col transition-[width] duration-200 overflow-x-hidden overflow-y-auto`}
     >
       <div className="pointer-events-none absolute -top-24 -left-16 w-64 h-64 rounded-full bg-ps-green/10 blur-3xl" />
 

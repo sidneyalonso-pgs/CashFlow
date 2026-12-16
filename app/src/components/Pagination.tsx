@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = 20;
 
 /** Lê o número da página da URL (mínimo 1). */
 export function parsePage(raw?: string): number {
