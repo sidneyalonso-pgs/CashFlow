@@ -24,6 +24,8 @@ export type NavLeaf = {
   escrita?: boolean;
   /** Só aparece para perfis restritos (diretoria, piloto, comercial), que não têm a tela de Configurações. */
   soRestritos?: boolean;
+  /** Fora do menu, da busca e dos favoritos (a rota continua existindo e destacando o módulo). */
+  oculto?: boolean;
 };
 
 export type NavItem = {
@@ -130,8 +132,8 @@ export const NAV: NavGroup[] = [
         icon: "pie",
         keywords: ["fpa", "dre", "relatorio", "analise"],
         children: [
-          { id: "fpa-visao", label: "Visão geral FP&A", href: "/fpa", keywords: ["fpa", "orcamento", "resultado"] },
-          { id: "fpa-dre", label: "DRE Gerencial", href: "/fpa/dre", keywords: ["dre", "resultado", "demonstracao"] },
+          { id: "fpa-visao", label: "Visão geral FP&A", href: "/fpa", keywords: ["fpa", "orcamento", "resultado"], oculto: true },
+          { id: "fpa-dre", label: "DRE Gerencial", href: "/fpa/dre", keywords: ["dre", "resultado", "demonstracao"], oculto: true },
           { id: "fpa-provisao", label: "Provisão de receitas", href: "/fpa/provisao", keywords: ["projecao", "projecoes", "provisao", "previsto"] },
           { id: "fpa-relatorios", label: "Relatórios", href: "/relatorios", keywords: ["relatorio", "exportar", "fluxo de caixa"] },
         ],
@@ -191,7 +193,7 @@ export function arvoreVisivel(role?: string | null): GrupoVisivel[] {
     items: g.items
       .map((it) => {
         if (it.children) {
-          const filhos = it.children.filter((c) => (c.soRestritos ? restrito : true) && podeVer(role, c.href, c.escrita));
+          const filhos = it.children.filter((c) => !c.oculto && (c.soRestritos ? restrito : true) && podeVer(role, c.href, c.escrita));
           return filhos.length ? { ...it, children: filhos } : null;
         }
         return it.href && podeVer(role, it.href, it.escrita) ? it : null;

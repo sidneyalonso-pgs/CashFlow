@@ -82,6 +82,9 @@ function Flyout({ item, pos, ativoId, gatilho, onClose }: { item: NavItem & { ch
 
 function Painel({ compacto, drawer }: { compacto: boolean; drawer?: boolean }) {
   const { grupos, favoritos, toggleCollapsed, abrirPaleta, fecharMobile } = useNav();
+  // a marca leva ao início do perfil: Minha Operação para quem a tem, senão o primeiro destino liberado
+  const primeiro = grupos[0]?.items[0];
+  const inicio = primeiro?.children?.[0]?.href ?? primeiro?.href ?? "/";
   const pathname = usePathname();
   const ativo = destinoAtivo(pathname)?.destino ?? null;
   const [aberto, setAberto] = useState<string | null>(ativo?.item.children ? ativo.item.id : null);
@@ -201,15 +204,15 @@ function Painel({ compacto, drawer }: { compacto: boolean; drawer?: boolean }) {
       {/* marca + controle de recolhimento */}
       <div className={`flex h-[72px] shrink-0 items-center border-b border-white/10 ${compacto ? "justify-center px-0" : "gap-2 px-4"}`}>
         {compacto ? (
-          <span className="block h-9 w-9 overflow-hidden" aria-label="Pagsmile Treasury" role="img">
+          <Link href={inicio} aria-label="Pagsmile Treasury — ir para o início" className={`block h-9 w-9 overflow-hidden rounded ${FOCO}`} {...tipProps("Início")}>
             <img src="/logos/pagsmile-logo-transparent.png" alt="" className="h-9 w-auto max-w-none" />
-          </span>
+          </Link>
         ) : (
           <>
-            <div className="min-w-0 flex-1">
+            <Link href={inicio} aria-label="Pagsmile Treasury — ir para o início" className={`min-w-0 flex-1 rounded ${FOCO}`}>
               <img src="/logos/pagsmile-logo-transparent.png" alt="Pagsmile" className="h-8 w-auto" />
               <p className="mt-0.5 pl-px font-mono text-[10px] uppercase tracking-[0.3em] text-[#9DBBB1]">Treasury</p>
-            </div>
+            </Link>
             <button type="button" onClick={drawer ? fecharMobile : toggleCollapsed} aria-label={drawer ? "Fechar menu" : "Recolher menu"} title={drawer ? "Fechar menu" : "Recolher menu"} className={`grid h-8 w-8 place-items-center rounded-lg text-[#D3E3DD] hover:bg-white/10 ${FOCO}`}>
               <Icon name={drawer ? "x" : "panelLeft"} />
             </button>
