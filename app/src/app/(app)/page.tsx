@@ -147,9 +147,9 @@ export default async function PosicaoExecutivaPage({
   return (
     <div className="space-y-6 print:space-y-4">
       {/* cabeçalho */}
-      <div className="-mx-8 -mt-8 bg-ps-navy print:bg-transparent print:mx-0 print:mt-0">
-        {/* título em y = 66px: mesma linha da logo do menu e do usuário (veja PageHeader) */}
-        <div className="relative px-8 pt-[50px] pb-3 min-h-[132px] print:min-h-0 print:pt-0">
+      <div className="-mx-8 -mt-8 bg-[#123A35] print:bg-transparent print:mx-0 print:mt-0">
+        {/* mesma geometria do PageHeader: usuário e logo do menu em y = 36px */}
+        <div className="relative px-8 pt-[34px] pb-3 min-h-[96px] print:min-h-0 print:pt-0">
           <div className="relative">
             <p className="absolute bottom-full left-0 mb-1.5 whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.16em] text-white/60 print:static print:text-ps-navy">
               Pagsmile · Tesouraria

@@ -12,10 +12,10 @@ function iniciais(nome: string) {
 export function Topbar({ userEmail, userName }: { userEmail?: string; userName?: string }) {
   const nome = (userName ?? "").trim() || (userEmail ?? "").split("@")[0];
   return (
-    <header className="sticky top-[-40px] z-30 h-0 print:hidden">
+    <header className="sticky top-0 z-30 h-0 print:hidden">
       <BotaoMenuMobile />
-      {/* top-[42px]: centro do usuário (48px de altura) em y = 66px, a mesma linha da logo do menu e do título */}
-      <div className="absolute top-[42px] right-4 md:right-8 flex items-center">
+      {/* top-[12px]: centro do usuário (48px de altura) em y = 36px, a mesma linha da logo do menu (marca de 72px). O cabeçalho não se desloca ao rolar. */}
+      <div className="absolute top-[12px] right-4 md:right-8 flex items-center">
         <div className="flex items-center gap-3 rounded-full bg-[#123A35] pr-4 py-1 pl-1" title={userEmail}>
           <span aria-hidden="true" className="w-10 h-10 rounded-full bg-ps-mint text-ps-navy-900 font-semibold text-sm flex items-center justify-center ring-2 ring-white/25 shrink-0">
             {iniciais(nome)}

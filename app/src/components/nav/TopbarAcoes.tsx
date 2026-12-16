@@ -11,7 +11,7 @@ export function BotaoMenuMobile() {
       type="button"
       onClick={abrirMobile}
       aria-label="Abrir menu"
-      className="absolute left-4 top-[48px] grid h-10 w-10 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#86EDC0] md:hidden print:hidden"
+      className="absolute left-4 top-[16px] grid h-10 w-10 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#86EDC0] md:hidden print:hidden"
     >
       <Icon name="menu" className="h-5 w-5" />
     </button>
