@@ -13,7 +13,7 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
   const router = useRouter();
   const [pendente, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
-  const [conta, setConta] = useState(contas.find((c) => /administrativ/i.test(`${c.nickname} ${c.bank_name}`))?.id ?? "");
+  const [conta, setConta] = useState(contas.find((c) => /administrativ|controle\s+pilotos/i.test(`${c.nickname} ${c.bank_name}`))?.id ?? "");
   const [datas, setDatas] = useState<Record<string, string>>({});
 
   const rodar = (f: () => Promise<{ error: string | null }>) =>

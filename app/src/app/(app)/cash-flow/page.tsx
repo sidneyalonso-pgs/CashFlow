@@ -7,7 +7,9 @@ import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { Toolbar } from "@/components/Toolbar";
 import { InfoTip } from "@/components/InfoTip";
-import { ResumoFaixa, Campo } from "./ResumoCard";
+import { ResumoFaixa, Campo, SaldoAdminFaixa } from "./ResumoCard";
+import { saldosPorConta, saldoAdministrativoPorEmpresa } from "@/lib/calculations/saldoAdministrativo";
+import { hojeBR } from "@/lib/calculations/centralPiloto";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { formatBRL, sumMoney } from "@/lib/calculations/money";
 import { getWeekBuckets, getMonthBuckets, getQuarterBuckets, shiftDay, type Bucket } from "@/lib/calculations/cashflowPeriods";
@@ -276,6 +278,48 @@ export default async function CashFlowPage({
   const dResg = invInflows.map((i) => i.received_at);
   const dAplic = invOutflows.map((i) => i.paid_at);
 
+  // Saldo administrativo: soma do saldo realizado de TODAS as contas de cada empresa (com o Controle Pilotos dentro da
+  // Pagsmile IP). Leitura própria e sem filtro de empresa: o saldo da conta não pode depender do filtro da tela.
+  const hojeIso = hojeBR();
+  const saldoAte = rangeEnd < hojeIso ? rangeEnd : hojeIso;
+  const [{ data: contasSaldo }, { data: pagSaldo }, { data: recSaldo }, { data: invSaldo }, { data: trfSaldo }] = await Promise.all([
+    supabase.from("bank_accounts").select("id, nickname, bank_name, company_id, initial_balance"),
+    todasLinhas(
+      supabase
+        .from("payment_realizations")
+        .select("amount, paid_at, payments!inner(paying_bank_account_id)")
+        .is("payments.deleted_at", null)
+        .in("payments.status", ["pago", "pago_parcialmente"])
+        .lte("paid_at", saldoAte)
+    ),
+    todasLinhas(
+      supabase
+        .from("revenue_realizations")
+        .select("amount, received_at, revenues!inner(receiving_bank_account_id)")
+        .is("revenues.deleted_at", null)
+        .eq("revenues.status", "recebida")
+        .lte("received_at", saldoAte)
+    ),
+    todasLinhas(supabase.from("investments").select("tipo, applied_amount, applied_date, bank_account_id, is_opening_balance").lte("applied_date", saldoAte)),
+    todasLinhas(supabase.from("transfers").select("amount, transfer_date, from_account_id, to_account_id").lte("transfer_date", saldoAte)),
+  ]);
+  const contasTodas = ((contasSaldo ?? []) as any[]).filter((c) => !companyId || c.company_id === companyId);
+  const saldosConta = saldosPorConta(
+    contasTodas,
+    {
+      pagamentos: ((pagSaldo ?? []) as any[]).map((r) => ({ amount: r.amount, paid_at: r.paid_at, conta: r.payments?.paying_bank_account_id ?? null })),
+      receitas: ((recSaldo ?? []) as any[]).map((r) => ({ amount: r.amount, received_at: r.received_at, conta: r.revenues?.receiving_bank_account_id ?? null })),
+      investimentos: (invSaldo ?? []) as any[],
+      transferencias: (trfSaldo ?? []) as any[],
+    },
+    saldoAte
+  );
+  const nomeEmpresa = new Map<string, string>(((companies ?? []) as any[]).map((c) => [c.id, c.trade_name || c.legal_name]));
+  const saldoAdminLinhas = saldoAdministrativoPorEmpresa(contasTodas, saldosConta).sort((a, b) =>
+    (nomeEmpresa.get(a.empresaId) ?? "").localeCompare(nomeEmpresa.get(b.empresaId) ?? "")
+  );
+  const saldoAdminTotal = saldoAdminLinhas.reduce((t, l) => t + Math.round(l.total * 100), 0) / 100;
+
   const bucketRows = buckets.map((b) => {
     const bucketInflows = sumInRange(inflows, inflowDates, b.start, b.end);
     const bucketOutflows = sumInRange(outflows, outflowDates, b.start, b.end);
@@ -405,6 +449,17 @@ export default async function CashFlowPage({
       </Toolbar>
 
       {/* A faixa fecha a conta: inicial + receitas + outras entradas − despesas − outras saídas = final */}
+      <SaldoAdminFaixa
+        ate={formatShort(saldoAte)}
+        total={formatBRL(saldoAdminTotal)}
+        linhas={saldoAdminLinhas.map((l) => ({
+          empresa: nomeEmpresa.get(l.empresaId) ?? "—",
+          contas: formatBRL(l.contas),
+          controlePilotos: l.controlePilotos == null ? null : formatBRL(l.controlePilotos),
+          total: formatBRL(l.total),
+          quantidade: l.quantidade,
+        }))}
+      />
       <ResumoFaixa
         itens={[
           { rotulo: `Saldo inicial (${formatShort(rangeStart)})`, valor: formatBRL(openingBalance) },
