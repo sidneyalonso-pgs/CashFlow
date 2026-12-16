@@ -11,7 +11,7 @@ function iniciais(nome: string) {
 export function Topbar({ userEmail, userName }: { userEmail?: string; userName?: string }) {
   const nome = (userName ?? "").trim() || (userEmail ?? "").split("@")[0];
   return (
-    <header className="relative z-20 h-0 print:hidden">
+    <header className="sticky top-[-40px] z-30 h-0 print:hidden">
       {/* top-[42px]: centro do usuário (48px de altura) em y = 66px, a mesma linha da logo do menu e do título */}
       <div className="absolute top-[42px] right-8 flex items-center gap-3 rounded-full bg-ps-navy pr-4 py-1 pl-1" title={userEmail}>
         <span

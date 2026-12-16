@@ -28,7 +28,7 @@ export function PageHeader({
 }) {
   return (
     <>
-      <div className="-mx-8 -mt-8 mb-2 bg-ps-navy print:bg-transparent print:mx-0 print:mt-0">
+      <div className="sticky top-[-40px] z-20 -mx-8 -mt-8 mb-2 bg-ps-navy print:static print:bg-transparent print:mx-0 print:mt-0">
         <div className="relative px-8 pt-[50px] pb-3 min-h-[132px] print:min-h-0 print:pt-0">
           <div className="relative">
             {/* deriva o destino do endereço: tela interna nova já nasce com saída */}

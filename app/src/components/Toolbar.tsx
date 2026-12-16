@@ -7,7 +7,7 @@ import { ACOES_PILULA } from "./PageHeader";
  */
 export function Toolbar({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-x-6 gap-y-3 flex-wrap mb-4">
+    <div className="sticky top-[108px] z-10 -mx-8 mb-2 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 bg-ps-bg px-8 py-3 print:static print:mx-0 print:px-0">
       {/* o espaçamento de baixo passa a ser da linha inteira, não do formulário */}
       {/* basis de 40rem: se filtros + ações não couberem na linha, as ações descem inteiras (à direita)
           em vez de espremer os filtros numa coluna só */}
