@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { FpaTabs } from "../FpaTabs";
@@ -11,7 +12,8 @@ const diaSemana = (iso: string) => ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "S
 export default async function ProvisaoReceitasPage({ searchParams }: { searchParams: { mes?: string } }) {
   const supabase = createClient();
   const hoje = new Date().toISOString().slice(0, 10);
-  const mes = /^\d{4}-\d{2}$/.test(searchParams.mes ?? "") ? searchParams.mes! : hoje.slice(0, 7);
+  // Data de corte: não exibe competências anteriores
+  const mes = [/^\d{4}-\d{2}$/.test(searchParams.mes ?? "") ? searchParams.mes! : hoje.slice(0, 7), DATA_CORTE.slice(0, 7)].sort().pop()!;
 
   const { company, rel } = await carregaReceitasDoMes(supabase, mes);
   if (!company || !rel) {
@@ -39,7 +41,7 @@ export default async function ProvisaoReceitasPage({ searchParams }: { searchPar
       <FpaTabs ativa="provisao" />
 
       <form className="flex flex-wrap items-center gap-3 mb-5">
-        <input type="month" name="mes" defaultValue={mes} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
+        <input type="month" name="mes" min={DATA_CORTE.slice(0, 7)} defaultValue={mes} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
         <button className="text-sm text-ps-navy underline" type="submit">
           Atualizar
         </button>

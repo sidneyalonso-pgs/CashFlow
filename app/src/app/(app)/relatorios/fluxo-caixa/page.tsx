@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -25,7 +26,8 @@ export default async function FluxoCaixaPage({
 }) {
   const supabase = createClient();
   const hoje = hojeBrasilia();
-  const from = searchParams.from && ISO.test(searchParams.from) ? searchParams.from : `${hoje.slice(0, 8)}01`;
+  // Data de corte: nada anterior a ela é exibido
+  const from = desdeCorte(searchParams.from && ISO.test(searchParams.from) ? searchParams.from : `${hoje.slice(0, 8)}01`);
   const to = searchParams.to && ISO.test(searchParams.to) ? searchParams.to : hoje;
 
   const [{ data: companies }, { data: contas }] = await Promise.all([
@@ -87,11 +89,11 @@ export default async function FluxoCaixaPage({
         </div>
         <div>
           <label className="block text-xs text-ps-muted mb-1">De</label>
-          <input type="date" name="from" defaultValue={from} className={selectCls} />
+          <input type="date" name="from" min={DATA_CORTE} defaultValue={from} className={selectCls} />
         </div>
         <div>
           <label className="block text-xs text-ps-muted mb-1">Até</label>
-          <input type="date" name="to" defaultValue={to} className={selectCls} />
+          <input type="date" name="to" min={DATA_CORTE} defaultValue={to} className={selectCls} />
         </div>
         <div>
           <label className="block text-xs text-ps-muted mb-1">Visão</label>

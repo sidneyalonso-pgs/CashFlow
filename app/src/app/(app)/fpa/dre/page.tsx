@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -14,13 +15,14 @@ export default async function DreGerencialPage({
   const hoje = new Date().toISOString().slice(0, 10);
   const semanal = searchParams.visao === "semanal";
   const ano = Math.max(2026, Number(searchParams.ano) || Number(hoje.slice(0, 4)));
-  const mes = /^\d{4}-\d{2}$/.test(searchParams.mes ?? "") ? searchParams.mes! : hoje.slice(0, 7);
+  // Data de corte: não exibe competências anteriores
+  const mes = [/^\d{4}-\d{2}$/.test(searchParams.mes ?? "") ? searchParams.mes! : hoje.slice(0, 7), DATA_CORTE.slice(0, 7)].sort().pop()!;
 
   const { data: companies } = await supabase.from("companies").select("id, legal_name, trade_name").order("legal_name");
   const padrao = (companies ?? []).find((c) => (c.trade_name ?? "").toLowerCase() === "pagsmile ip") ?? companies?.[0];
   const companyId = searchParams.company_id || padrao?.id || "";
 
-  const cols = semanal ? colunasSemanais(mes) : colunasMensais(ano);
+  const cols = (semanal ? colunasSemanais(mes) : colunasMensais(ano)).filter((c) => c.to >= DATA_CORTE);
   const from = cols[0].from;
   const to = cols[cols.length - 1].to;
 
@@ -113,7 +115,7 @@ export default async function DreGerencialPage({
           ))}
         </select>
         {semanal ? (
-          <input type="month" name="mes" defaultValue={mes} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
+          <input type="month" name="mes" min={DATA_CORTE.slice(0, 7)} defaultValue={mes} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
         ) : (
           <input type="number" name="ano" defaultValue={ano} min={2026} max={2035} className="w-24 rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
         )}

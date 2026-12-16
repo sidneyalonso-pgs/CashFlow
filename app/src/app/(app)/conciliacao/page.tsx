@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -60,10 +61,12 @@ function fmtDate(iso: string) {
 export default async function ReconciliationPage({
   searchParams,
 }: {
-  searchParams: { open?: string };
+  searchParams: { open?: string; conta?: string };
 }) {
   const supabase = createClient();
   const openImportId = searchParams.open;
+  // Visão contínua por conta: junta os lançamentos de todos os arquivos da conta, a partir da data de corte
+  const contaAbertaId = openImportId ? undefined : searchParams.conta;
 
   // Buscar todos os imports com info da conta e empresa
   const { data: imports } = await supabase
@@ -109,25 +112,26 @@ export default async function ReconciliationPage({
   let dailyLabel = "";
   let dailyPeriod = "";
 
-  if (openImportId) {
-    openImport = (imports ?? []).find((i: any) => i.id === openImportId);
+  if (openImportId || contaAbertaId) {
+    openImport = openImportId
+      ? (imports ?? []).find((i: any) => i.id === openImportId)
+      : (imports ?? []).find((i: any) => i.bank_account_id === contaAbertaId);
     const bankAccountId = openImport?.bank_account_id;
+    const escopo = (q: any) => (openImportId ? q.eq("import_id", openImportId) : q.eq("bank_account_id", bankAccountId).gte("entry_date", DATA_CORTE));
 
     // Entradas pendentes deste import
-    const { data: pendingData } = await supabase
+    const { data: pendingData } = await escopo(supabase
       .from("bank_statement_entries")
-      .select("id, entry_date, bank_description, amount, direction, bank_account_id")
-      .eq("import_id", openImportId)
+      .select("id, entry_date, bank_description, amount, direction, bank_account_id"))
       .eq("reconciliation_status", "pendente")
       .order("entry_date");
 
     // Entradas conciliadas deste import.
     // reconciliations.entity_id é polimórfico (sem FK para payments/revenues/...), então o PostgREST não
     // monta esse join: embute só reconciliations (que tem FK para a linha) e busca os lançamentos à parte.
-    const { data: reconciledRaw } = await supabase
+    const { data: reconciledRaw } = await escopo(supabase
       .from("bank_statement_entries")
-      .select("id, entry_date, bank_description, amount, direction, reconciliation_status, reconciliations(entity_type, entity_id)")
-      .eq("import_id", openImportId)
+      .select("id, entry_date, bank_description, amount, direction, reconciliation_status, reconciliations(entity_type, entity_id)"))
       .in("reconciliation_status", ["conciliado_manualmente", "ignorado"])
       .order("entry_date");
 
@@ -465,6 +469,55 @@ export default async function ReconciliationPage({
     }
   }
 
+  const workspace = (
+                  <div>
+                    <DailyBalancePanel rows={dailyRows} accountLabel={dailyLabel} periodLabel={dailyPeriod} />
+                    <AutoMatchPanel proposals={proposals} />
+                    <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-ps-bg-2 text-ps-muted text-xs uppercase tracking-wide">
+                        <tr>
+                          <th className="text-left px-4 py-3">Data</th>
+                          <th className="text-left px-4 py-3">Descrição do banco</th>
+                          <th className="text-left px-4 py-3">Valor</th>
+                          <th className="text-left px-4 py-3">Corresponder a</th>
+                          <th className="text-left px-4 py-3">Categoria</th>
+                          <th className="text-left px-4 py-3">Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {entries.map((entry: any) => (
+                          <ReconcileRow
+                            key={entry.id}
+                            entry={entry}
+                            candidates={
+                              entry.direction === "entrada"
+                                ? [...revenueCandidates, ...investmentRedemptionCandidates, ...transferInflowCandidates]
+                                : [...paymentCandidates, ...investmentApplicationCandidates, ...transferOutflowCandidates]
+                            }
+                          />
+                        ))}
+                        {reconciledEntries.map((entry: any) => (
+                          <ReconcileRow
+                            key={entry.id}
+                            entry={entry}
+                            candidates={[]}
+                            reconciled={reconciledMap[entry.id] ?? null}
+                          />
+                        ))}
+                        {entries.length === 0 && reconciledEntries.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-8 text-center text-ps-muted">
+                              Nenhuma entrada encontrada neste extrato.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                    </div>
+                  </div>
+  );
+
   return (
     <div>
       <PageHeader
@@ -515,6 +568,27 @@ export default async function ReconciliationPage({
           </div>
         </div>
       </div>
+
+      {totalImports > 0 && (
+        <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 mb-4">
+          <div className="px-4 py-3 border-b border-ps-navy/5">
+            <h3 className="text-sm font-semibold text-ps-ink">Extrato contínuo por conta</h3>
+            <p className="text-xs text-ps-muted">Reúne os lançamentos de todos os arquivos da conta, a partir de {fmtDate(DATA_CORTE)}. Não importa em qual arquivo cada linha veio.</p>
+          </div>
+          <div className="flex flex-wrap gap-2 p-4">
+            {Array.from(new Map((imports ?? []).map((i: any) => [i.bank_account_id, i.bank_accounts])).entries()).map(([id, acc]: any) => (
+              <Link
+                key={id}
+                href={contaAbertaId === id ? "/conciliacao" : `/conciliacao?conta=${id}`}
+                className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${contaAbertaId === id ? "bg-ps-navy text-white" : "bg-ps-navy/5 text-ps-navy hover:bg-ps-navy/10"}`}
+              >
+                {companyLabel(acc?.companies)} — {acc?.nickname ?? acc?.bank_name ?? "Conta"}
+              </Link>
+            ))}
+          </div>
+          {contaAbertaId && <div className="border-t border-ps-navy/5">{workspace}</div>}
+        </div>
+      )}
 
       {totalImports === 0 ? (
         <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-10 text-center">
@@ -581,55 +655,7 @@ export default async function ReconciliationPage({
                   </div>
                 </div>
 
-                {/* Inline workspace */}
-                {isOpen && (
-                  <div>
-                    <DailyBalancePanel rows={dailyRows} accountLabel={dailyLabel} periodLabel={dailyPeriod} />
-                    <AutoMatchPanel proposals={proposals} />
-                    <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-ps-bg-2 text-ps-muted text-xs uppercase tracking-wide">
-                        <tr>
-                          <th className="text-left px-4 py-3">Data</th>
-                          <th className="text-left px-4 py-3">Descrição do banco</th>
-                          <th className="text-left px-4 py-3">Valor</th>
-                          <th className="text-left px-4 py-3">Corresponder a</th>
-                          <th className="text-left px-4 py-3">Categoria</th>
-                          <th className="text-left px-4 py-3">Ações</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {entries.map((entry: any) => (
-                          <ReconcileRow
-                            key={entry.id}
-                            entry={entry}
-                            candidates={
-                              entry.direction === "entrada"
-                                ? [...revenueCandidates, ...investmentRedemptionCandidates, ...transferInflowCandidates]
-                                : [...paymentCandidates, ...investmentApplicationCandidates, ...transferOutflowCandidates]
-                            }
-                          />
-                        ))}
-                        {reconciledEntries.map((entry: any) => (
-                          <ReconcileRow
-                            key={entry.id}
-                            entry={entry}
-                            candidates={[]}
-                            reconciled={reconciledMap[entry.id] ?? null}
-                          />
-                        ))}
-                        {entries.length === 0 && reconciledEntries.length === 0 && (
-                          <tr>
-                            <td colSpan={6} className="px-4 py-8 text-center text-ps-muted">
-                              Nenhuma entrada encontrada neste extrato.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                    </div>
-                  </div>
-                )}
+                {isOpen && workspace}
               </div>
             );
           })}

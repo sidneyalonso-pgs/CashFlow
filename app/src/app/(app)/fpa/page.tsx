@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { FpaTabs } from "./FpaTabs";
@@ -32,7 +33,9 @@ export default async function FpaPage({
   searchParams: { company_id?: string; from?: string; to?: string };
 }) {
   const supabase = createClient();
-  const { company_id, from, to } = searchParams;
+  const { company_id, to } = searchParams;
+  // Data de corte: nada anterior a ela é exibido
+  const from = desdeCorte(searchParams.from);
 
   let paymentsQuery = supabase
     .from("payments")
@@ -113,7 +116,7 @@ export default async function FpaPage({
             </option>
           ))}
         </select>
-        <input type="date" name="from" defaultValue={from ?? ""} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
+        <input type="date" name="from" min={DATA_CORTE} defaultValue={from} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
         <input type="date" name="to" defaultValue={to ?? ""} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm" />
         <button className="text-sm text-ps-navy underline" type="submit">
           Filtrar
