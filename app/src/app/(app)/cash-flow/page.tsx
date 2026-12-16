@@ -454,8 +454,6 @@ export default async function CashFlowPage({
         total={formatBRL(saldoAdminTotal)}
         linhas={saldoAdminLinhas.map((l) => ({
           empresa: nomeEmpresa.get(l.empresaId) ?? "—",
-          contas: formatBRL(l.contas),
-          controlePilotos: l.controlePilotos == null ? null : formatBRL(l.controlePilotos),
           total: formatBRL(l.total),
           quantidade: l.quantidade,
         }))}

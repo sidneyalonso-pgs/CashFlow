@@ -42,28 +42,29 @@ export function Campo({ rotulo, children }: { rotulo: string; children: ReactNod
   );
 }
 
-export type LinhaSaldoAdminView = { empresa: string; contas: string; controlePilotos: string | null; total: string; quantidade: number };
+export type LinhaSaldoAdminView = { empresa: string; total: string; quantidade: number };
 
 /**
- * Saldo administrativo por empresa: soma do saldo realizado de todas as contas da empresa. Na Pagsmile IP
- * a conta Controle Pilotos (controlada pelos pilotos) entra na soma e aparece separada para leitura.
+ * Saldo administrativo por empresa: soma do saldo realizado de todas as contas da empresa (na Pagsmile IP, a conta
+ * Controle Pilotos entra na soma). Começa recolhido: o total do grupo fica visível no título e o detalhe abre sob demanda.
  */
 export function SaldoAdminFaixa({ linhas, ate, total }: { linhas: LinhaSaldoAdminView[]; ate: string; total?: string }) {
   if (linhas.length === 0) return null;
-  const temPilotos = linhas.some((l) => l.controlePilotos != null);
   return (
-    <section className="bg-white rounded-ps border border-ps-navy/10 shadow-ps-sm mb-4 overflow-hidden" aria-label="Saldo administrativo">
-      <div className="px-5 py-3 border-b border-ps-navy/10 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ps-ink">Saldo administrativo</h2>
-        <p className="text-xs text-ps-muted">Soma do saldo realizado de todas as contas de cada empresa, em {ate}.</p>
-      </div>
-      <div className="overflow-x-auto">
+    <details className="group bg-white rounded-ps border border-ps-navy/10 shadow-ps-sm mb-4 overflow-hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 hover:bg-ps-bg-2/40 [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-navy/30">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 shrink-0 text-ps-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+        <span className="text-sm font-semibold text-ps-ink">Saldo administrativo</span>
+        <span className="hidden sm:inline text-xs text-ps-muted">soma de todas as contas de cada empresa, em {ate}</span>
+        {total && <span className="ml-auto text-sm font-bold tabular-nums text-ps-ink">{total}</span>}
+      </summary>
+      <div className="overflow-x-auto border-t border-ps-navy/10">
         <table className="w-full text-sm">
           <thead className="text-[11px] uppercase tracking-[0.1em] text-ps-muted">
             <tr>
               <th className="text-left font-medium px-5 py-2">Empresa</th>
-              <th className="text-right font-medium px-5 py-2">Contas</th>
-              {temPilotos && <th className="text-right font-medium px-5 py-2">Controle Pilotos</th>}
               <th className="text-right font-medium px-5 py-2">Saldo administrativo</th>
             </tr>
           </thead>
@@ -73,8 +74,6 @@ export function SaldoAdminFaixa({ linhas, ate, total }: { linhas: LinhaSaldoAdmi
                 <td className="px-5 py-2.5 text-ps-ink">
                   {l.empresa} <span className="text-xs text-ps-muted">({l.quantidade} {l.quantidade === 1 ? "conta" : "contas"})</span>
                 </td>
-                <td className="px-5 py-2.5 text-right tabular-nums">{l.contas}</td>
-                {temPilotos && <td className="px-5 py-2.5 text-right tabular-nums">{l.controlePilotos ?? "—"}</td>}
                 <td className="px-5 py-2.5 text-right tabular-nums font-semibold text-ps-ink">{l.total}</td>
               </tr>
             ))}
@@ -82,15 +81,13 @@ export function SaldoAdminFaixa({ linhas, ate, total }: { linhas: LinhaSaldoAdmi
           {total && linhas.length > 1 && (
             <tfoot className="border-t border-ps-navy/10 bg-ps-navy-50">
               <tr>
-                <td className="px-5 py-2.5 font-semibold text-ps-ink" colSpan={temPilotos ? 3 : 2}>
-                  Total do grupo
-                </td>
+                <td className="px-5 py-2.5 font-semibold text-ps-ink">Total do grupo</td>
                 <td className="px-5 py-2.5 text-right tabular-nums font-bold text-ps-ink">{total}</td>
               </tr>
             </tfoot>
           )}
         </table>
       </div>
-    </section>
+    </details>
   );
 }
