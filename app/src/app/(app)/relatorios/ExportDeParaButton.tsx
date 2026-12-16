@@ -3,6 +3,7 @@
 import { csvBlob } from "@/lib/csv";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { companyLabel } from "@/lib/format";
 
 function monthOptions() {
@@ -68,7 +69,7 @@ export function ExportDeParaButton({
       revenuesQuery = revenuesQuery.eq("company_id", companyId);
     }
 
-    const [{ data: payments }, { data: revenues }] = await Promise.all([paymentsQuery, revenuesQuery]);
+    const [{ data: payments }, { data: revenues }] = await Promise.all([todasLinhas(paymentsQuery), todasLinhas(revenuesQuery)]);
 
     type Row = {
       date: string;

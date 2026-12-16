@@ -3,6 +3,7 @@
 import { csvBlob } from "@/lib/csv";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { companyLabel } from "@/lib/format";
 
 const COST_TYPE_LABELS: Record<string, string> = {
@@ -55,7 +56,7 @@ export function ExportPaymentsButton({
     if (statusFiltro === "pago") query = query.eq("status", "pago");
     if (statusFiltro === "provisionado") query = query.neq("status", "pago");
 
-    const { data } = await query;
+    const { data } = await todasLinhas(query);
     const rows = data ?? [];
 
     const header = [

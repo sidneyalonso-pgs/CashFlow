@@ -3,6 +3,7 @@
 import { csvBlob } from "@/lib/csv";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { todasLinhas, lerPorIds } from "@/lib/supabase/paginar";
 
 type ChartAccountRef = { codigo: string; descricao: string } | null;
 
@@ -34,12 +35,12 @@ export function ExportDeParaButton({ bankAccountId }: { bankAccountId?: string }
     // reconciliations.entity_id é polimórfico (não tem FK pra payments/revenues), então o
     // PostgREST não consegue montar esse join sozinho — busca à parte, igual o
     // ExportReconciliationButton já faz.
-    const { data: entries, error: fetchError } = await supabase
+    const { data: entries, error: fetchError } = await todasLinhas(supabase
       .from("bank_statement_entries")
       .select("id, entry_date, bank_description, amount, direction, bank_balance, reconciliations(entity_type, entity_id)")
       .eq("bank_account_id", bankAccountId)
       .eq("reconciliation_status", "conciliado_manualmente")
-      .order("entry_date");
+      .order("entry_date"));
 
     if (fetchError) {
       setError(fetchError.message);
@@ -53,10 +54,10 @@ export function ExportDeParaButton({ bankAccountId }: { bankAccountId?: string }
 
     const [{ data: payments }, { data: revenues }] = await Promise.all([
       paymentIds.length
-        ? supabase.from("payments").select("id, description, document_number, chart_of_accounts(codigo, descricao)").in("id", paymentIds)
+        ? lerPorIds((ids) => supabase.from("payments").select("id, description, document_number, chart_of_accounts(codigo, descricao)").in("id", ids), paymentIds)
         : Promise.resolve({ data: [] as any[] }),
       revenueIds.length
-        ? supabase.from("revenues").select("id, description, chart_of_accounts(codigo, descricao)").in("id", revenueIds)
+        ? lerPorIds((ids) => supabase.from("revenues").select("id, description, chart_of_accounts(codigo, descricao)").in("id", ids), revenueIds)
         : Promise.resolve({ data: [] as any[] }),
     ]);
 

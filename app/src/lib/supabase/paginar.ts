@@ -19,3 +19,19 @@ export async function todasLinhas(q: any, max = 50000): Promise<{ data: any[] | 
   }
   return { data: out, error: null };
 }
+
+/**
+ * Lê registros por uma lista de ids, em lotes de 100: `.in("id", [...])` com centenas de ids estoura
+ * o tamanho da URL, e o resultado também passa do teto de 1.000 linhas. Devolve { data } como uma
+ * consulta normal, para servir de troca direta.
+ */
+export async function lerPorIds(montar: (ids: string[]) => any, ids: string[], tamanho = 100): Promise<{ data: any[]; error: any }> {
+  const unicos = Array.from(new Set(ids));
+  const out: any[] = [];
+  for (let i = 0; i < unicos.length; i += tamanho) {
+    const { data, error } = await montar(unicos.slice(i, i + tamanho));
+    if (error) return { data: out, error };
+    out.push(...(data ?? []));
+  }
+  return { data: out, error: null };
+}

@@ -3,6 +3,7 @@
 import { csvBlob } from "@/lib/csv";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { todasLinhas, lerPorIds } from "@/lib/supabase/paginar";
 
 export function ExportReconciliationButton({ bankAccountId }: { bankAccountId?: string }) {
   const [loading, setLoading] = useState(false);
@@ -21,7 +22,7 @@ export function ExportReconciliationButton({ bankAccountId }: { bankAccountId?: 
       query = query.eq("bank_statement_entries.bank_account_id", bankAccountId);
     }
 
-    const { data: reconciliations } = await query;
+    const { data: reconciliations } = await todasLinhas(query);
     const rows = reconciliations ?? [];
 
     const paymentIds = rows.filter((r: any) => r.entity_type === "payment").map((r: any) => r.entity_id);
@@ -29,10 +30,10 @@ export function ExportReconciliationButton({ bankAccountId }: { bankAccountId?: 
 
     const [{ data: payments }, { data: revenues }] = await Promise.all([
       paymentIds.length
-        ? supabase.from("payments").select("id, description, effective_payment_date, gross_amount, suppliers(legal_name)").in("id", paymentIds)
+        ? lerPorIds((ids) => supabase.from("payments").select("id, description, effective_payment_date, gross_amount, suppliers(legal_name)").in("id", ids), paymentIds)
         : Promise.resolve({ data: [] as any[] }),
       revenueIds.length
-        ? supabase.from("revenues").select("id, description, realized_date, realized_amount, categories(name)").in("id", revenueIds)
+        ? lerPorIds((ids) => supabase.from("revenues").select("id, description, realized_date, realized_amount, categories(name)").in("id", ids), revenueIds)
         : Promise.resolve({ data: [] as any[] }),
     ]);
 
