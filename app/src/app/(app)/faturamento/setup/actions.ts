@@ -20,12 +20,22 @@ export async function confirmarContrato(contrato: string) {
   if (e0) return { error: e0.message };
   if (!parcelas?.length) return { error: "Nada a confirmar neste contrato." };
 
-  const [{ data: cat }, { data: empresa }, { data: { user } }] = await Promise.all([
+  const [{ data: cat }, { data: { user } }] = await Promise.all([
     supabase.from("categories").select("id, chart_account_id").eq("name", "Prestação de Serviços - Setup").maybeSingle(),
-    supabase.from("companies").select("id").order("created_at").limit(1).maybeSingle(),
     supabase.auth.getUser(),
   ]);
-  if (!cat || !empresa) return { error: "Categoria Setup ou empresa não encontrada." };
+  if (!cat) return { error: "Categoria Setup não encontrada." };
+
+  // Empresa beneficiária: vem da conta de recebimento cadastrada (CNPJ da conta = CNPJ da empresa).
+  // Sem fallback para "a primeira empresa": se não achar, pede para configurar.
+  const soDigitos = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+  const destinoId: string | undefined = (parcelas[0].contrato_dados as any)?.pagamento?.destino;
+  const buscaConta = destinoId
+    ? supabase.from("baas_contas_recebimento").select("cnpj").eq("ativo", true).eq("id", destinoId).maybeSingle()
+    : supabase.from("baas_contas_recebimento").select("cnpj").eq("ativo", true).order("created_at").limit(1).maybeSingle();
+  const [{ data: contaRec }, { data: empresas }] = await Promise.all([buscaConta, supabase.from("companies").select("id, cnpj")]);
+  const empresa = (empresas ?? []).find((e: any) => contaRec?.cnpj && soDigitos(e.cnpj) === soDigitos(contaRec.cnpj));
+  if (!empresa) return { error: "Não foi possível identificar a empresa beneficiária: cadastre a conta de recebimento do BaaS (com o CNPJ da empresa) antes de confirmar o contrato." };
 
   // cadastra o cliente no Faturamento BaaS (combo) se ainda não existir pelo CNPJ
   const h = parcelas[0];

@@ -44,17 +44,22 @@ export default async function FaturamentoDashboard({ searchParams }: { searchPar
   const mesAtual = new Date().toISOString().slice(0, 7);
   const mesFiltro = searchParams.mes ?? mesAtual;
 
-  const [{ data: invoices }, { data: clients }] = await Promise.all([
+  const [{ data: invoices }, { data: invoicesMes }, { data: clients }] = await Promise.all([
     supabase
       .from("billing_invoices")
       .select("id, competencia, status, modelo, total, total_faturado, total_repasse, data_emissao, billing_clients(razao)")
       .order("created_at", { ascending: false })
       .limit(50),
+    // totais do mês: todas as faturas da competência, sem o corte da lista acima
+    supabase
+      .from("billing_invoices")
+      .select("id, competencia, status, modelo, total, total_faturado, total_repasse, data_emissao, billing_clients(razao)")
+      .eq("competencia", mesFiltro),
     supabase.from("billing_clients").select("id").eq("status", "ativo"),
   ]);
 
   const all = invoices ?? [];
-  const doMes = all.filter((i: any) => i.competencia === mesFiltro);
+  const doMes = invoicesMes ?? [];
   const totalFee = doMes.reduce((s: number, i: any) => s + psFee(i), 0);
   const totalRepasse = doMes.reduce((s: number, i: any) => s + psRepasse(i), 0);
   const pendentes = doMes.filter((i: any) => i.status === "pendente").length;

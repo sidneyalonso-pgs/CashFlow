@@ -3,6 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
+/** Origem obrigatória: toda transferência precisa dizer de qual conta sai e/ou para qual entra. */
+function validarOrigem(tipo: string, from: string | null, to: string | null): string | null {
+  const recebido = tipo.includes("recebido");
+  const interno = tipo === "transferencia_interna";
+  if (!recebido && !from) return "Informe a conta de origem (de onde o dinheiro sai).";
+  if ((recebido || interno) && !to) return "Informe a conta de destino (onde o dinheiro entra).";
+  if (interno && from === to) return "Origem e destino não podem ser a mesma conta.";
+  return null;
+}
+
 export async function createTransfer(formData: FormData) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -20,6 +30,17 @@ export async function createTransfer(formData: FormData) {
   if (!amount || amount <= 0) return { error: "Informe o valor." };
   if (!transferDate) return { error: "Informe a data." };
   if (!companyId) return { error: "Selecione a empresa." };
+  const erroOrigem = validarOrigem(tipo, fromAccountId, toAccountId);
+  if (erroOrigem) return { error: erroOrigem };
+
+  // Possível dupla digitação: mesmo valor, data e contas já lançados. Só segue se o usuário confirmar.
+  if (formData.get("confirmar_duplicata") !== "1") {
+    let q = supabase.from("transfers").select("id").eq("amount", amount).eq("transfer_date", transferDate).eq("company_id", companyId);
+    q = fromAccountId ? q.eq("from_account_id", fromAccountId) : q.is("from_account_id", null);
+    q = toAccountId ? q.eq("to_account_id", toAccountId) : q.is("to_account_id", null);
+    const { data: iguais } = await q.limit(1);
+    if (iguais?.length) return { error: "DUPLICADA: já existe uma transferência com o mesmo valor, data e contas." };
+  }
 
   // Para transferência interna, busca a empresa da conta de destino
   let toCompanyId: string | null = null;
@@ -67,6 +88,8 @@ export async function updateTransfer(id: string, formData: FormData) {
   const companyId = String(formData.get("company_id") || "");
 
   if (!tipo || !amount || !transferDate || !companyId) return { error: "Dados obrigatórios faltando." };
+  const erroOrigem = validarOrigem(tipo, fromAccountId, toAccountId);
+  if (erroOrigem) return { error: erroOrigem };
 
   let toCompanyId: string | null = null;
   if (tipo === "transferencia_interna" && toAccountId) {

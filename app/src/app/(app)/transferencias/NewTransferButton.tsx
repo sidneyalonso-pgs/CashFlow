@@ -52,7 +52,15 @@ export function NewTransferButton({
   function handleSubmit(formData: FormData) {
     setError(null);
     startTransition(async () => {
-      const result = await createTransfer(formData);
+      let result = await createTransfer(formData);
+      if (result.error?.startsWith("DUPLICADA")) {
+        if (window.confirm(result.error.replace("DUPLICADA: ", "") + " Lançar mesmo assim?")) {
+          formData.set("confirmar_duplicata", "1");
+          result = await createTransfer(formData);
+        } else {
+          return;
+        }
+      }
       if (result.error) {
         setError(result.error);
       } else {
