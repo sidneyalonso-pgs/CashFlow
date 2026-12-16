@@ -10,9 +10,9 @@ export function DataTable<T>({
   emptyMessage?: string;
 }) {
   return (
-    <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 overflow-hidden overflow-x-auto">
+      <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 overflow-auto min-h-[240px] max-h-[calc(100vh-300px)] print:max-h-none print:overflow-visible">
       <table className="w-full text-sm">
-        <thead className="bg-ps-bg-2 text-ps-muted text-xs uppercase tracking-wide">
+        <thead className="sticky top-0 z-10 bg-ps-bg-2 text-ps-muted text-xs uppercase tracking-wide shadow-[0_1px_0_rgba(0,0,0,0.06)]">
           <tr>
             {columns.map((c, i) => (
               <th key={i} className="text-left px-4 py-3 whitespace-nowrap">
