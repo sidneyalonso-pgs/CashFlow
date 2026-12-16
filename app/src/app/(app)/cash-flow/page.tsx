@@ -117,17 +117,30 @@ export default async function CashFlowPage({
     transfersQuery = transfersQuery.or(`company_id.eq.${companyId},to_company_id.eq.${companyId}`);
   }
 
+  const todasLinhas = async (q: any): Promise<{ data: any[] | null; error: any }> => {
+    const out: any[] = [];
+    for (let o = 0; o < 50000; o += 1000) {
+      const { data, error } = await q.order("id").range(o, o + 999);
+      if (error) return { data: null, error };
+      out.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    return { data: out, error: null };
+  };
+
   const [{ data: allBankAccounts }, { data: paymentRealizationsRaw }, { data: provisionedPaymentsRaw }, { data: revenueRealizationsRaw }, { data: provisionedRevenuesRaw }, { data: investmentsDataRaw }, { data: transfersRaw }, { data: companies }, { data: icTransf }, { data: icRev }, { data: icPay }] =
     await Promise.all([
       bankAccountsQuery,
       // busca sempre os dois: a provisão tem coluna própria na tabela, então precisa estar
-      // disponível mesmo quando o filtro deixa o saldo só com o realizado
-      paymentRealizationsQuery,
-      provisionedQuery,
-      revenueRealizationsQuery,
-      provisionedRevenuesQuery,
-      investmentsQuery,
-      transfersQuery,
+      // disponível mesmo quando o filtro deixa o saldo só com o realizado.
+      // Paginado: o saldo de abertura soma todo o histórico, e o teto de 1000 linhas por
+      // consulta cortaria a soma em silêncio.
+      todasLinhas(paymentRealizationsQuery),
+      todasLinhas(provisionedQuery),
+      todasLinhas(revenueRealizationsQuery),
+      todasLinhas(provisionedRevenuesQuery),
+      todasLinhas(investmentsQuery),
+      todasLinhas(transfersQuery),
       supabase.from("companies").select("id, legal_name, trade_name").order("legal_name"),
       // Pernas de movimento entre empresas do grupo, em consultas próprias e com o erro
       // tolerado: a coluna só existe depois da migration 0019. Só as vinculadas interessam.
