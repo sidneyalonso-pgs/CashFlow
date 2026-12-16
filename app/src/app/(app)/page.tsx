@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { formatBRL } from "@/lib/calculations/money";
 import { buildCapacity, type CompanyCapacity } from "@/lib/calculations/executiveCash";
 import { DecisionSimulator } from "./DecisionSimulator";
@@ -97,12 +98,12 @@ export default async function PosicaoExecutivaPage({
     { data: reservasRaw },
   ] = await Promise.all([
     contasQ,
-    saidasQ,
-    entradasQ,
-    compromissosQ,
-    recebiveisQ,
-    investQ,
-    transfQ,
+    todasLinhas(saidasQ),
+    todasLinhas(entradasQ),
+    todasLinhas(compromissosQ),
+    todasLinhas(recebiveisQ),
+    todasLinhas(investQ),
+    todasLinhas(transfQ),
     supabase.from("companies").select("id, legal_name, trade_name").order("legal_name"),
     supabase.from("companies").select("id, operational_reserve"),
   ]);

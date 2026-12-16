@@ -3,6 +3,7 @@ import type Decimal from "decimal.js";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { Toolbar } from "@/components/Toolbar";
 import { InfoTip } from "@/components/InfoTip";
@@ -116,17 +117,6 @@ export default async function CashFlowPage({
     // (company_id) e quem recebeu (to_company_id)
     transfersQuery = transfersQuery.or(`company_id.eq.${companyId},to_company_id.eq.${companyId}`);
   }
-
-  const todasLinhas = async (q: any): Promise<{ data: any[] | null; error: any }> => {
-    const out: any[] = [];
-    for (let o = 0; o < 50000; o += 1000) {
-      const { data, error } = await q.order("id").range(o, o + 999);
-      if (error) return { data: null, error };
-      out.push(...(data ?? []));
-      if (!data || data.length < 1000) break;
-    }
-    return { data: out, error: null };
-  };
 
   const [{ data: allBankAccounts }, { data: paymentRealizationsRaw }, { data: provisionedPaymentsRaw }, { data: revenueRealizationsRaw }, { data: provisionedRevenuesRaw }, { data: investmentsDataRaw }, { data: transfersRaw }, { data: companies }, { data: icTransf }, { data: icRev }, { data: icPay }] =
     await Promise.all([

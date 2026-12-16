@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { montaRelatorioReceitas, type RelatorioReceitas } from "./dados";
 
 /** Empresa "Pagsmile IP": o relatório e a provisão de receitas são só dela (outras do grupo, como a Select Credit, ficam de fora). */
@@ -16,42 +17,38 @@ export async function carregaReceitasDoMes(
 
   const REV_BASE = "id, created_at, status, description, realized_amount, realized_date, expected_amount, expected_date, categories(name)";
   const [revComp, payRes] = await Promise.all([
-    supabase
+    todasLinhas(supabase
       .from("revenues")
       .select(`${REV_BASE}, competence_date`)
       .eq("company_id", company.id)
       .in("status", ["recebida", "estimada"])
-      .is("deleted_at", null)
-      .limit(10000),
-    supabase
+      .is("deleted_at", null)),
+    todasLinhas(supabase
       .from("payments")
       .select("id, status, gross_amount, description, competence_date, due_date, expected_payment_date, effective_payment_date, suppliers(legal_name)")
       .eq("company_id", company.id)
       .in("status", ["pago", "agendado"])
       .is("deleted_at", null)
-      .ilike("description", "Repasse%")
-      .limit(10000),
+      .ilike("description", "Repasse%")),
   ]);
   // antes da migration 0032 a coluna de competência não existe: cai para a leitura sem ela
   let revenues: any[] = (revComp.data ?? []) as any[];
   if (revComp.error) {
-    const { data: simples } = await supabase
+    const { data: simples } = await todasLinhas(supabase
       .from("revenues")
       .select(REV_BASE)
       .eq("company_id", company.id)
       .in("status", ["recebida", "estimada"])
-      .is("deleted_at", null)
-      .limit(10000);
+      .is("deleted_at", null));
     revenues = (simples ?? []) as any[];
   }
 
   // receita que vem de fatura (Bets, mensalidade, China) entra na competência da FATURA, não no mês do recebimento
-  const { data: faturas } = await supabase
+  const { data: faturas } = await todasLinhas(supabase
     .from("billing_invoices")
     .select("revenue_id, payment_id, competencia, inicio, fim")
     .eq("company_id", company.id)
-    .neq("status", "cancelado")
-    .limit(10000);
+    .neq("status", "cancelado"));
   const competenciaFatura = new Map<string, string>();
   const periodoPorPagamento = new Map<string, string>();
   const competenciaPorPagamento = new Map<string, string>();

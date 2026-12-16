@@ -1,5 +1,6 @@
 import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { FpaTabs } from "./FpaTabs";
 import { FinancialCard } from "@/components/FinancialCard";
@@ -62,8 +63,8 @@ export default async function FpaPage({
   }
 
   const [{ data: payments }, { data: revenues }, { data: companies }] = await Promise.all([
-    paymentsQuery,
-    revenuesQuery,
+    todasLinhas(paymentsQuery),
+    todasLinhas(revenuesQuery),
     supabase.from("companies").select("id, legal_name, trade_name").order("legal_name"),
   ]);
 

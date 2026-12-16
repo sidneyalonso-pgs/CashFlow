@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { Toolbar } from "@/components/Toolbar";
 import { DataTable } from "@/components/DataTable";
@@ -43,7 +44,7 @@ export default async function TransferenciasPage({
   if (companyId) query = query.or(`company_id.eq.${companyId},to_company_id.eq.${companyId}`);
 
   const [{ data: transfers }, { data: companies }, { data: bankAccounts }] = await Promise.all([
-    query,
+    todasLinhas(query),
     supabase.from("companies").select("id, legal_name, trade_name").order("legal_name"),
     supabase.from("bank_accounts").select("id, nickname, bank_name, companies(trade_name, legal_name)").order("nickname"),
   ]);

@@ -1,5 +1,6 @@
 import { companyLabel } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { Toolbar } from "@/components/Toolbar";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
@@ -28,7 +29,7 @@ export default async function InvestmentsPage({
   if (dateTo) investmentsQuery = investmentsQuery.lte("applied_date", dateTo);
 
   const [{ data: investments }, { data: companies }, { data: bankAccounts }] = await Promise.all([
-    investmentsQuery,
+    todasLinhas(investmentsQuery),
     supabase.from("companies").select("id, legal_name, trade_name").order("legal_name"),
     supabase.from("bank_accounts").select("id, bank_name, nickname, company_id").order("bank_name"),
   ]);

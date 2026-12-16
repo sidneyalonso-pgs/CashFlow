@@ -2,6 +2,7 @@ import { desdeCorte, DATA_CORTE } from "@/lib/corte";
 import { companyLabel } from "@/lib/format";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { DataTable } from "@/components/DataTable";
 import { formatBRL } from "@/lib/calculations/money";
@@ -88,7 +89,7 @@ export default async function CashFlowDetailPage({
   if (companyId) scopeAccountsQuery = scopeAccountsQuery.eq("company_id", companyId);
 
   const [{ data: paymentRealizations }, { data: revenueRealizations }, { data: investments }, { data: transfersRaw }, { data: companyAccounts }] =
-    await Promise.all([paymentsQuery, revenuesQuery, investmentsQuery, transfersQuery, scopeAccountsQuery]);
+    await Promise.all([todasLinhas(paymentsQuery), todasLinhas(revenuesQuery), todasLinhas(investmentsQuery), todasLinhas(transfersQuery), scopeAccountsQuery]);
 
   const scopeAccountIds = scopeAccounts(bankAccountId, (companyAccounts ?? []) as { id: string }[]);
   const { isInflow: isTransferIn, isOutflow: isTransferOut } = transferDirection(scopeAccountIds, companyId);

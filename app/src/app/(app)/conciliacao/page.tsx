@@ -1,6 +1,7 @@
 import { DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { ReconcileRow } from "./ReconcileRow";
 import { ExportReconciliationButton } from "./ExportReconciliationButton";
@@ -75,9 +76,9 @@ export default async function ReconciliationPage({
     .order("created_at", { ascending: false });
 
   // Buscar contagem de entradas por status para cada import
-  const { data: entryCounts } = await supabase
+  const { data: entryCounts } = await todasLinhas(supabase
     .from("bank_statement_entries")
-    .select("import_id, reconciliation_status");
+    .select("import_id, reconciliation_status"));
 
   // Agrupar contagens por import_id
   const countsByImport: Record<string, { total: number; conciliado: number; pendente: number; ignorado: number }> = {};
@@ -120,20 +121,20 @@ export default async function ReconciliationPage({
     const escopo = (q: any) => (openImportId ? q.eq("import_id", openImportId) : q.eq("bank_account_id", bankAccountId).gte("entry_date", DATA_CORTE));
 
     // Entradas pendentes deste import
-    const { data: pendingData } = await escopo(supabase
+    const { data: pendingData } = await todasLinhas(escopo(supabase
       .from("bank_statement_entries")
       .select("id, entry_date, bank_description, amount, direction, bank_account_id"))
       .eq("reconciliation_status", "pendente")
-      .order("entry_date");
+      .order("entry_date"));
 
     // Entradas conciliadas deste import.
     // reconciliations.entity_id é polimórfico (sem FK para payments/revenues/...), então o PostgREST não
     // monta esse join: embute só reconciliations (que tem FK para a linha) e busca os lançamentos à parte.
-    const { data: reconciledRaw } = await escopo(supabase
+    const { data: reconciledRaw } = await todasLinhas(escopo(supabase
       .from("bank_statement_entries")
       .select("id, entry_date, bank_description, amount, direction, reconciliation_status, reconciliations(entity_type, entity_id)"))
       .in("reconciliation_status", ["conciliado_manualmente", "ignorado"])
-      .order("entry_date");
+      .order("entry_date"));
 
     const fetchByIds = async (table: string, select: string, ids: string[]) => {
       const out: any[] = [];
@@ -204,8 +205,8 @@ export default async function ReconciliationPage({
       if (companyId) revenuesQuery = revenuesQuery.eq("company_id", companyId);
 
       const [{ data: paymentsData }, { data: revenuesData }, { data: investmentsData }, { data: transfersData }, { data: accountsData }] = await Promise.all([
-        paymentsQuery,
-        revenuesQuery,
+        todasLinhas(paymentsQuery),
+        todasLinhas(revenuesQuery),
         supabase
           .from("investments")
           .select("id, institution, product, applied_amount, applied_date, redeemed_amount, redeemed_date, status")

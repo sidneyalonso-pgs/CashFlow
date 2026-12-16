@@ -1,6 +1,7 @@
 import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { FpaTabs } from "../FpaTabs";
 import { DreTable } from "../DreTable";
@@ -30,49 +31,45 @@ export default async function DreGerencialPage({
   // competence_date (migration 0032): dia de REFERÊNCIA das receitas da Central Piloto, que a DRE usa no lugar do caixa
   const REV_COMP = `${REV_BASE}, competence_date`;
   const [payRes, revComp, ajustes, auth] = await Promise.all([
-    supabase
+    todasLinhas(supabase
       .from("payments")
       .select("status, gross_amount, description, competence_date, categories(name, fpa_classification), suppliers(dre_classification, legal_name)")
       .eq("company_id", companyId)
       .in("status", ["pago", "agendado"])
       .is("deleted_at", null)
       .gte("competence_date", from)
-      .lte("competence_date", to)
-      .limit(10000),
-    supabase
+      .lte("competence_date", to)),
+    todasLinhas(supabase
       .from("revenues")
       .select(REV_COMP)
       .eq("company_id", companyId)
       .in("status", ["recebida", "estimada"])
-      .is("deleted_at", null)
-      .limit(10000),
+      .is("deleted_at", null)),
     supabase.from("dre_ajustes_manuais").select("periodo, valor").eq("company_id", companyId).eq("linha", "pdd"),
     supabase.auth.getUser(),
   ]);
   // antes da migration 0033 a classificação DRE do fornecedor não existe: cai para a leitura sem ela
   let payments: any[] = (payRes.data ?? []) as any[];
   if (payRes.error) {
-    const { data: semClasse } = await supabase
+    const { data: semClasse } = await todasLinhas(supabase
       .from("payments")
       .select("status, gross_amount, description, competence_date, categories(name, fpa_classification), suppliers(legal_name)")
       .eq("company_id", companyId)
       .in("status", ["pago", "agendado"])
       .is("deleted_at", null)
       .gte("competence_date", from)
-      .lte("competence_date", to)
-      .limit(10000);
+      .lte("competence_date", to));
     payments = (semClasse ?? []) as any[];
   }
   // antes da migration 0032 a coluna de competência não existe: cai para a leitura simples
   let revenues: any[] = (revComp.data ?? []) as any[];
   if (revComp.error) {
-    const { data: simples } = await supabase
+    const { data: simples } = await todasLinhas(supabase
       .from("revenues")
       .select(REV_BASE)
       .eq("company_id", companyId)
       .in("status", ["recebida", "estimada"])
-      .is("deleted_at", null)
-      .limit(10000);
+      .is("deleted_at", null));
     revenues = (simples ?? []) as any[];
   }
   const user = auth.data.user;

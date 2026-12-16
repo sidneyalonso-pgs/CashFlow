@@ -2,6 +2,7 @@ import { desdeCorte, DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { CollapsiblePanel } from "@/components/CollapsiblePanel";
@@ -156,12 +157,12 @@ export default async function CashFlowDetalhadoPage({
     { data: companies },
   ] = await Promise.all([
     bankAccountsQuery,
-    paymentRealizationsQuery,
-    provisionedPaymentsQuery,
-    revenueRealizationsQuery,
-    provisionedRevenuesQuery,
-    investmentsQuery,
-    transfersQuery,
+    todasLinhas(paymentRealizationsQuery),
+    todasLinhas(provisionedPaymentsQuery),
+    todasLinhas(revenueRealizationsQuery),
+    todasLinhas(provisionedRevenuesQuery),
+    todasLinhas(investmentsQuery),
+    todasLinhas(transfersQuery),
     supabase.from("companies").select("id, legal_name, trade_name").order("legal_name"),
   ]);
 
@@ -214,7 +215,7 @@ export default async function CashFlowDetalhadoPage({
     priorTransfersQuery = priorTransfersQuery.or(`company_id.eq.${companyId},to_company_id.eq.${companyId}`);
   }
   const [{ data: priorPaymentsRaw }, { data: priorRevenuesRaw }, { data: priorInvestmentsRaw }, { data: priorTransfersRaw }] =
-    await Promise.all([priorPaymentsQuery, priorRevenuesQuery, priorInvestmentsQuery, priorTransfersQuery]);
+    await Promise.all([todasLinhas(priorPaymentsQuery), todasLinhas(priorRevenuesQuery), todasLinhas(priorInvestmentsQuery), todasLinhas(priorTransfersQuery)]);
   const priorPayments = bankAccountId
     ? (priorPaymentsRaw ?? []).filter((r: any) => (r.payments as any)?.paying_bank_account_id === bankAccountId)
     : (priorPaymentsRaw ?? []);
