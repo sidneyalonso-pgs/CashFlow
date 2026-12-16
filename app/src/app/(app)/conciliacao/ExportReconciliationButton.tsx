@@ -15,7 +15,9 @@ export function ExportReconciliationButton({ bankAccountId }: { bankAccountId?: 
     let query = supabase
       .from("reconciliations")
       .select(
-        "id, entity_type, entity_id, match_type, created_at, bank_statement_entries(entry_date, bank_description, amount, direction, bank_account_id)"
+        // com conta escolhida o join é !inner: sem isso o filtro só zera a linha do extrato e a
+        // conciliação de outras contas continua no arquivo
+        `id, entity_type, entity_id, match_type, created_at, bank_statement_entries${bankAccountId ? "!inner" : ""}(entry_date, bank_description, amount, direction, bank_account_id)`
       );
 
     if (bankAccountId) {
