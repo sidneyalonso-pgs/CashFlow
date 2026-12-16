@@ -1,3 +1,4 @@
+import { desdeCorte, DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -88,8 +89,9 @@ export default async function CashFlowDetalhadoPage({
   const today = new Date();
   const defaultFrom = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
   const defaultTo = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10);
-  const dateFrom = searchParams.date_from || defaultFrom;
-  const dateTo = searchParams.date_to || defaultTo;
+  // Data de corte: nada anterior a ela é exibido (histórico fica só no banco)
+  const dateFrom = desdeCorte(searchParams.date_from || defaultFrom);
+  const dateTo = desdeCorte(searchParams.date_to || defaultTo);
 
   let bankAccountsQuery = supabase
     .from("bank_accounts")
@@ -446,12 +448,14 @@ export default async function CashFlowDetalhadoPage({
         <input
           type="date"
           name="date_from"
+          min={DATA_CORTE}
           defaultValue={dateFrom}
           className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"
         />
         <input
           type="date"
           name="date_to"
+          min={DATA_CORTE}
           defaultValue={dateTo}
           className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"
         />

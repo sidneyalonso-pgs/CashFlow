@@ -1,3 +1,4 @@
+import { desdeCorte, DATA_CORTE } from "@/lib/corte";
 import { companyLabel } from "@/lib/format";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +22,10 @@ export default async function CashFlowDetailPage({
 }: {
   searchParams: { start?: string; end?: string; company_id?: string; label?: string; bank_account_id?: string };
 }) {
-  const { start, end, company_id: companyId, label, bank_account_id: bankAccountId } = searchParams;
+  const { company_id: companyId, label, bank_account_id: bankAccountId } = searchParams;
+  // Data de corte: nada anterior a ela é exibido
+  const start = searchParams.start ? desdeCorte(searchParams.start) : searchParams.start;
+  const end = searchParams.end ? desdeCorte(searchParams.end) : searchParams.end;
 
   if (!start || !end) {
     return (
