@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { BulkSettleForm } from "./BulkSettleForm";
 import { companyLabel } from "@/lib/format";
 import { todasLinhas } from "@/lib/supabase/paginar";
+import { DATA_CORTE } from "@/lib/corte";
 import { hojeBR } from "@/lib/calculations/centralPiloto";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function BulkSettlePage({ searchParams }: { searchParams: {
             .from("payments")
             .select("id, description, due_date, gross_amount, paying_bank_account_id, companies(legal_name, trade_name), suppliers(legal_name)")
             .not("status", "in", '("pago","cancelado")')
+            .gte("due_date", DATA_CORTE)
             .lt("due_date", hoje)
             .is("deleted_at", null)
             .order("due_date")

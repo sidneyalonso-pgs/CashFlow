@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { formatBRL } from "@/lib/calculations/money";
 import { companyLabel } from "@/lib/format";
+import { DATA_CORTE } from "@/lib/corte";
 import { FilhosDrawer, type FilhoView } from "./FilhosDrawer";
 import { diasUteisEntre, hojeBR, proximoDia, proximoDiaUtil } from "@/lib/calculations/centralPiloto";
 
@@ -98,6 +99,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
       .select("id, description, gross_amount, due_date, company_id, paying_bank_account_id, suppliers(legal_name)")
       .is("deleted_at", null)
       .not("status", "in", '("pago","cancelado")')
+      .gte("due_date", DATA_CORTE) // a fila trabalha só a partir da data de corte
       .lte("due_date", ate7)
       .order("due_date")
       .order("id")
@@ -115,6 +117,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
       .is("deleted_at", null)
       .not("status", "in", '("recebida","cancelada")')
       .or("origem.is.null,origem.not.like.projecao*")
+      .gte("expected_date", DATA_CORTE)
       .lte("expected_date", hoje)
       .order("expected_date")
       .order("id")
@@ -132,7 +135,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
   const nomeConta = (c: any) => c?.nickname ?? c?.bank_name ?? "Conta";
 
   const pendQ = await todas((de, ate) =>
-    supabase.from("bank_statement_entries").select("id, bank_account_id, amount, direction, entry_date").eq("reconciliation_status", "pendente").order("id").range(de, ate)
+    supabase.from("bank_statement_entries").select("id, bank_account_id, amount, direction, entry_date").eq("reconciliation_status", "pendente").gte("entry_date", DATA_CORTE).order("id").range(de, ate)
   );
   if (pendQ.erro) indisponiveis.add("conciliacao");
   const pendentes = pendQ.rows.filter((e: any) => contaPorId.has(e.bank_account_id));
