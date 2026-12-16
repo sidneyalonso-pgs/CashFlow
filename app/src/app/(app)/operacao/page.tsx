@@ -503,6 +503,9 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
   const contasOpcoes = contas.map((c: any) => ({ id: c.id as string, nome: `${nomeConta(c)}${empresaNome.get(c.company_id) ? " · " + empresaNome.get(c.company_id) : ""}` }));
   const criticas = P.filter((p) => p.prio === "critica").length;
   const comPend = P.length;
+  const diaExtenso = new Date(hoje + "T12:00:00Z")
+    .toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
+    .replace(/^./, (c) => c.toUpperCase());
   const horaAtual = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   const qs = (extra: Partial<SP>) => {
     const p = new URLSearchParams();
@@ -516,7 +519,21 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
     <div className="space-y-5">
       <PageHeader
         title="Minha Operação"
-        subtitle={`Central de trabalho financeiro · ${dataBR(hoje)} · atualizado às ${horaAtual} · ${criticas} categoria(s) crítica(s) · ${comPend} com pendências`}
+        subtitle="O que precisa de ação hoje, em ordem de prioridade."
+        meta={
+          <>
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">{diaExtenso}</span>
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">Atualizado às {horaAtual}</span>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-medium ${criticas ? "bg-red-500/25 text-red-100" : "bg-white/10 text-white/85"}`}
+            >
+              {criticas ? `● ${criticas} ${criticas === 1 ? "crítica" : "críticas"}` : "Sem críticas"}
+            </span>
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
+              {comPend} {comPend === 1 ? "pendência" : "pendências"}
+            </span>
+          </>
+        }
       />
 
       {/* filtro global de empresa + atualizar */}

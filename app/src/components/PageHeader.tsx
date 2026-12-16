@@ -1,17 +1,5 @@
 import { BackLink } from "./BackLink";
 
-/** Destaca a última palavra do título em menta (padrão da intranet). */
-function Titulo({ texto }: { texto: string }) {
-  const i = texto.lastIndexOf(" ");
-  if (i < 0) return <>{texto}</>;
-  return (
-    <>
-      {texto.slice(0, i + 1)}
-      <span className="text-ps-mint font-medium print:text-ps-ink">{texto.slice(i + 1)}</span>
-    </>
-  );
-}
-
 // Todos os botões do cabeçalho seguem o mesmo formato (pílula), qualquer que seja o estilo de origem
 export const ACOES_PILULA = "[&_a]:!rounded-full [&_button]:!rounded-full";
 
@@ -30,10 +18,13 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  meta,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  /** Informações de estado (data, atualização, contagens) alinhadas à direita da faixa, sem poluir o subtítulo. */
+  meta?: React.ReactNode;
 }) {
   return (
     <>
@@ -44,15 +35,14 @@ export function PageHeader({
             <div className="absolute bottom-full left-0 print:hidden">
               <BackLink />
             </div>
-            <h1 className="text-2xl font-light tracking-tight text-white print:text-ps-ink">
-              <Titulo texto={title} />
-            </h1>
+            <h1 className="text-[28px] leading-8 font-semibold tracking-tight text-white print:text-ps-ink">{title}</h1>
             {subtitle && (
               <p className="absolute left-0 top-full mt-0.5 w-[min(60ch,70vw)] text-sm text-white/70 print:static print:w-auto print:text-ps-muted">
                 {subtitle}
               </p>
             )}
           </div>
+          {meta && <div className="absolute right-8 bottom-4 hidden md:flex flex-wrap items-center justify-end gap-2 print:hidden">{meta}</div>}
         </div>
         <div className="h-4 bg-ps-bg rounded-tl-[24px] print:hidden" />
       </div>

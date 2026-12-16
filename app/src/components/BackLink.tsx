@@ -42,7 +42,7 @@ export function BackLink() {
   if (!pathname) return null;
 
   const partes = pathname.split("/").filter(Boolean);
-  if (partes.length === 0) return null; // já está na raiz
+  if (partes.length <= 1) return null; // raiz ou tela de primeiro nível: não há para onde subir
 
   const destino = "/" + partes.slice(0, -1).join("/");
   const rotulo = ROTULOS[destino] ?? humanizar(partes[partes.length - 2] ?? "");
