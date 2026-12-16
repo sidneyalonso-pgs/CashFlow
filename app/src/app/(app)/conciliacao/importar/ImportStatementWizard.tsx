@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
 import {
@@ -11,7 +11,7 @@ import {
   type StatementRow,
 } from "@/lib/parsing/bankStatement";
 import { formatBRL } from "@/lib/calculations/money";
-import { importBankStatement } from "./actions";
+import { importBankStatement, previaExtrato, type PreviaExtrato } from "./actions";
 
 export function ImportStatementWizard({
   companies,
@@ -30,6 +30,22 @@ export function ImportStatementWizard({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ imported: number; total: number } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [previa, setPrevia] = useState<PreviaExtrato | null>(null);
+
+  // refaz a prévia (novas x já importadas, período, lacuna) quando há arquivo e conta escolhida
+  useEffect(() => {
+    setPrevia(null);
+    if (!bankAccountId || rows.length === 0) return;
+    let vivo = true;
+    previaExtrato(rows, bankAccountId).then((r) => {
+      if (!vivo) return;
+      if (r.error) setError(r.error);
+      else setPrevia(r.previa ?? null);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [rows, bankAccountId]);
 
   const filteredAccounts = bankAccounts.filter((a) => !companyId || a.company_id === companyId);
 
@@ -96,10 +112,8 @@ export function ImportStatementWizard({
     }
     setResult({ imported: res.imported ?? 0, total: res.total ?? 0 });
 
-    // Detectar mês do extrato e redirecionar para conciliação filtrada
-    const detectedMonth = rows[0]?.date?.slice(0, 7); // "YYYY-MM"
-    const monthParam = detectedMonth ? `&month=${detectedMonth}` : "";
-    router.push(`/conciliacao?bank_account_id=${bankAccountId}${monthParam}`);
+    // segue para o extrato contínuo da conta (todos os arquivos juntos)
+    router.push(`/conciliacao?conta=${bankAccountId}`);
   }
 
   return (
@@ -171,6 +185,21 @@ export function ImportStatementWizard({
           <h3 className="font-semibold text-ps-ink mb-3">
             2. Prévia ({rows.length} linha{rows.length === 1 ? "" : "s"})
           </h3>
+          {!bankAccountId && <p className="text-xs text-amber-700 mb-3">Escolha a conta para ver o que é novo e o que já foi importado.</p>}
+          {previa && (
+            <div className="mb-4 rounded-ps-sm border border-ps-navy/10 bg-ps-bg-2/50 p-3 text-sm space-y-1">
+              <p>
+                Período do arquivo: <strong>{previa.periodo.de.split("-").reverse().join("/")}</strong> a{" "}
+                <strong>{previa.periodo.ate.split("-").reverse().join("/")}</strong> · Entradas {formatBRL(previa.entradas)} · Saídas {formatBRL(previa.saidas)}
+              </p>
+              <p>
+                <strong className="text-green-700">{previa.novas} novas</strong> · {previa.duplicadas} já importadas (serão ignoradas) · {previa.total} no arquivo
+              </p>
+              {previa.alertas.map((a, i) => (
+                <p key={i} className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1">{a}</p>
+              ))}
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-ps-bg-2 text-ps-muted uppercase">
@@ -199,10 +228,10 @@ export function ImportStatementWizard({
 
           <button
             onClick={handleConfirm}
-            disabled={isSubmitting}
+            disabled={isSubmitting || (previa !== null && previa.novas === 0)}
             className="mt-4 bg-ps-green text-ps-navy-900 font-semibold rounded-full px-5 py-2 text-sm disabled:opacity-60"
           >
-            {isSubmitting ? "Importando..." : `Confirmar importação de ${rows.length} linha(s)`}
+            {isSubmitting ? "Importando..." : previa ? (previa.novas === 0 ? "Nada novo para importar" : `Confirmar importação de ${previa.novas} linha(s) nova(s)`) : `Confirmar importação de ${rows.length} linha(s)`}
           </button>
         </div>
       )}
