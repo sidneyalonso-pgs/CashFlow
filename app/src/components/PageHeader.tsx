@@ -7,7 +7,7 @@ export const ACOES_PILULA = "[&_a]:!rounded-full [&_button]:!rounded-full";
  * Cabeçalho da página: faixa clara fixa no topo, com uma linha fina embaixo. Sobe até o topo
  * (a Topbar) cancelando o padding do <main>.
  *
- * Alinhamento: o usuário (Topbar) fica na linha da logo do menu (y = 36px); o título logo abaixo, com as migalhas acima dele. O cabeçalho é fixo e não se desloca ao rolar.
+ * Alinhamento: o usuário (Topbar) fica no canto superior direito, com as informações de estado logo abaixo; o título logo abaixo, com as migalhas acima dele. O cabeçalho é fixo e não se desloca ao rolar.
  * O "voltar" e o subtítulo são posicionados em volta do título sem empurrá-lo.
  *
  * As ações (botões/links) ficam na parte clara, logo abaixo da curva, alinhadas à direita, com o
@@ -29,7 +29,7 @@ export function PageHeader({
   return (
     <>
       <div className="sticky top-0 z-20 -mx-8 -mt-8 mb-2 bg-ps-bg shadow-[0_1px_0_#E0E8E5] print:shadow-none print:static print:bg-transparent print:mx-0 print:mt-0">
-        <div className="relative px-8 max-md:pl-[72px] pt-[34px] pb-3 min-h-[96px] print:min-h-0 print:pt-0">
+        <div className="relative px-8 max-md:pl-[72px] pt-[46px] pb-4 min-h-[112px] print:min-h-0 print:pt-0">
           <div className="relative">
             {/* migalhas pelo endereço real + favorito: tela interna nova já nasce com navegação */}
             <div className="absolute bottom-full left-0 mb-1.5 max-w-[calc(100vw-120px)] print:hidden">
@@ -42,7 +42,7 @@ export function PageHeader({
               </p>
             )}
           </div>
-          {meta && <div className="absolute right-8 bottom-3 hidden md:flex flex-wrap items-center justify-end gap-2 print:hidden">{meta}</div>}
+          {meta && <div className="absolute right-8 bottom-4 hidden md:flex flex-wrap items-center justify-end gap-2 print:hidden">{meta}</div>}
         </div>
       </div>
       {actions && (
