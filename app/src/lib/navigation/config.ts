@@ -75,6 +75,7 @@ export const NAV: NavGroup[] = [
         keywords: ["contas a pagar", "despesas", "pix"],
         children: [
           { id: "pagamentos-todos", label: "Todos os pagamentos", href: "/pagamentos", keywords: ["pagamento", "contas a pagar", "pix", "ted"], alias: ["/importacao/pagamentos"] },
+          { id: "pagamentos-agenda", label: "Agenda de pagamentos", href: "/pagamentos/agenda", keywords: ["agenda", "calendario", "repasse", "repasses", "vencimentos", "datas"] },
           { id: "pagamentos-recorrencias", label: "Recorrências", href: "/pagamentos/recorrentes", keywords: ["recorrente", "mensal"] },
           { id: "pagamentos-baixa", label: "Baixa em massa", href: "/pagamentos/baixa-em-massa", keywords: ["baixa", "baixar", "vencidos", "liquidar"], escrita: true },
         ],
