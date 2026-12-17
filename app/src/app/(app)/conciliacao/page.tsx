@@ -90,6 +90,16 @@ export default async function ReconciliationPage({
     else countsByImport[e.import_id].pendente++;
   }
 
+  // Cobertura: data da linha mais recente já importada (a taxa só vale até essa data)
+  const { data: ultimaLinha } = await supabase
+    .from("bank_statement_entries")
+    .select("entry_date")
+    .order("entry_date", { ascending: false })
+    .limit(1);
+  const coberturaAte: string | null = ultimaLinha?.[0]?.entry_date ?? null;
+  const hojeIso = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const diasDefasagem = coberturaAte ? Math.round((Date.parse(hojeIso) - Date.parse(coberturaAte)) / 86400000) : null;
+
   // Stats globais
   const totalImports = (imports ?? []).length;
   const globalTotal = Object.values(countsByImport).reduce((s, c) => s + c.total, 0);
@@ -567,6 +577,11 @@ export default async function ReconciliationPage({
           <div className="mt-2 h-1.5 bg-ps-bg-2 rounded-full overflow-hidden">
             <div className="h-full bg-ps-green rounded-full transition-all" style={{ width: `${globalPct}%` }} />
           </div>
+          <p className={`mt-2 text-xs ${diasDefasagem !== null && diasDefasagem > 3 ? "text-amber-700" : "text-ps-muted"}`}>
+            {coberturaAte
+              ? `Extrato importado até ${fmtDate(coberturaAte)}${diasDefasagem && diasDefasagem > 0 ? ` · ${diasDefasagem} dia(s) sem atualização` : ""}. Datas posteriores não entram na taxa.`
+              : "Sem extrato importado: taxa indisponível."}
+          </p>
         </div>
       </div>
 

@@ -242,7 +242,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
         qtd: vencidos.length,
         motivo: `Vencimento anterior a hoje e sem baixa. ${comDica.size} com possível pagamento no extrato (conferir); ${vencidos.length - comDica.size} sem evidência no extrato importado. Sem baixa não significa inadimplência: pode faltar apenas registrar.`,
         href: "/pagamentos/baixa-em-massa?vencidos=1",
-        acao: "Dar baixa",
+        acao: "Revisar",
         filhos: vencidos.slice(0, 10).map((p) => filhoPag(p, comDica.has(p.id))),
       });
     }
@@ -557,7 +557,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
       </form>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi
           href={qs({ tipo: "pagamentos", f: "criticos" })}
           ativo={tipoFiltro === "pagamentos" && filtro === "criticos"}
@@ -766,16 +766,15 @@ function Kpi({
     <Link
       href={href}
       aria-current={ativo ? "true" : undefined}
-      className={`block min-h-[104px] rounded-ps bg-white border border-ps-navy/10 border-t-4 ${borda} shadow-ps-sm px-4 py-3 hover:bg-ps-bg-2/40 ${ativo ? "ring-2 ring-ps-navy" : ""}`}
+      className={`block min-h-[84px] rounded-ps bg-white border border-ps-navy/10 border-t-4 ${borda} shadow-ps-sm px-4 py-3 hover:bg-ps-bg-2/40 ${ativo ? "ring-2 ring-ps-navy" : ""}`}
     >
       <p className="text-[11px] uppercase tracking-[0.1em] text-ps-muted font-medium">{rotulo}</p>
       {indisp ? (
         <p className="mt-2 text-sm text-ps-muted">Não foi possível verificar</p>
       ) : (
         <>
-          <p className="mt-1 text-[22px] font-bold tabular-nums text-ps-ink leading-tight">{valor}</p>
-          <p className="mt-0.5 text-xs text-ps-muted">{sec}</p>
-          <p className="mt-1 text-[11px] text-ps-muted">{marca}</p>
+          <p className="mt-1 text-[20px] font-bold tabular-nums text-ps-ink leading-tight whitespace-nowrap">{valor}</p>
+          <p className="mt-0.5 text-xs text-ps-muted">{sec} · {marca.slice(2)}</p>
         </>
       )}
     </Link>

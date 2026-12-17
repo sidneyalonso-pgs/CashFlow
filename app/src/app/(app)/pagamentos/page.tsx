@@ -11,6 +11,15 @@ import { InlineBankAccountEdit } from "./InlineBankAccountEdit";
 import { PaymentRowActions } from "./PaymentRowActions";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { Pagination, parsePage, pageRange } from "@/components/Pagination";
+import { TabelaControles } from "@/components/TabelaControles";
+
+const ABAS_STATUS = [
+  { valor: "", rotulo: "Todos" },
+  { valor: "em_aberto", rotulo: "Em aberto (vencidos)" },
+  { valor: "provisionado", rotulo: "Provisionados" },
+  { valor: "pago", rotulo: "Pagos" },
+  { valor: "cancelado", rotulo: "Cancelados" },
+];
 
 function getDisplayStatus(status: string, dueDate: string | null, today: string): string {
   if (status === "pago" || status === "cancelado") return status;
@@ -58,6 +67,7 @@ export default async function PaymentsPage({
     company_id?: string;
     supplier_id?: string;
     status?: string;
+    q?: string;
     date_from?: string;
     date_to?: string;
     sort_by?: string;
@@ -83,6 +93,17 @@ export default async function PaymentsPage({
 
   if (searchParams.company_id) query = query.eq("company_id", searchParams.company_id);
   if (searchParams.supplier_id) query = query.eq("supplier_id", searchParams.supplier_id);
+
+  // Busca por texto (só leitura): descrição do lançamento ou nome do fornecedor.
+  // Remove caracteres que têm sentido na sintaxe do filtro (vírgula, parênteses, %, aspas).
+  const busca = (searchParams.q ?? "").replace(/[,()%*"\\]/g, " ").trim().slice(0, 80);
+  if (busca) {
+    const { data: fornecedoresBusca } = await supabase.from("suppliers").select("id").ilike("legal_name", `%${busca}%`).limit(200);
+    const ids = (fornecedoresBusca ?? []).map((x: any) => x.id);
+    query = query.or(
+      ids.length ? `description.ilike.%${busca}%,supplier_id.in.(${ids.join(",")})` : `description.ilike.%${busca}%`,
+    );
+  }
 
   // Filtro de status — mapeando para os valores reais do banco
   if (searchParams.status === "pago") {
@@ -118,7 +139,7 @@ export default async function PaymentsPage({
   }));
 
   const sp = searchParams as Record<string, string | undefined>;
-  const temFiltro = !!(searchParams.company_id || searchParams.supplier_id || searchParams.status || searchParams.date_from || searchParams.date_to);
+  const temFiltro = !!(busca || searchParams.company_id || searchParams.supplier_id || searchParams.status || searchParams.date_from || searchParams.date_to);
   const sortArgs = { currentSort: sortBy, currentDir: searchParams.sort_dir ?? "desc", searchParams: sp };
 
   return (
@@ -177,17 +198,15 @@ export default async function PaymentsPage({
             ))}
           </select>
   
-          <select
-            name="status"
-            defaultValue={searchParams.status ?? ""}
-            className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"
-          >
-            <option value="">Todos os status</option>
-            <option value="pago">Pago</option>
-            <option value="provisionado">Provisionado (futuro)</option>
-            <option value="em_aberto">Em aberto (vencido)</option>
-            <option value="cancelado">Cancelado</option>
-          </select>
+          <input
+            type="text"
+            name="q"
+            defaultValue={searchParams.q ?? ""}
+            placeholder="Buscar fornecedor ou descrição"
+            aria-label="Buscar por fornecedor ou descrição"
+            className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white w-64"
+          />
+          {searchParams.status && <input type="hidden" name="status" value={searchParams.status} />}
   
           <div className="flex items-center gap-2">
             <label className="text-xs text-ps-muted">De</label>
@@ -210,7 +229,7 @@ export default async function PaymentsPage({
           {searchParams.sort_by && <input type="hidden" name="sort_by" value={searchParams.sort_by} />}
           {searchParams.sort_dir && <input type="hidden" name="sort_dir" value={searchParams.sort_dir} />}
   
-          {(searchParams.company_id || searchParams.supplier_id || searchParams.status || searchParams.date_from || searchParams.date_to) && (
+          {temFiltro && (
             <Link href="/pagamentos" className="text-sm text-ps-muted underline self-center">
               Limpar
             </Link>
@@ -218,20 +237,49 @@ export default async function PaymentsPage({
         </AutoSubmitForm>
       </Toolbar>
 
+      {/* Abas de status: mesma semântica do filtro anterior, só muda a apresentação */}
+      <nav aria-label="Status dos pagamentos" className="flex flex-wrap gap-1 border-b border-ps-navy/10 mb-3 print:hidden">
+        {ABAS_STATUS.map((a) => {
+          const ativa = (searchParams.status ?? "") === a.valor;
+          const p = new URLSearchParams();
+          Object.entries(sp).forEach(([k, v]) => { if (v && k !== "status" && k !== "page") p.set(k, v); });
+          if (a.valor) p.set("status", a.valor);
+          const qs = p.toString();
+          return (
+            <Link
+              key={a.valor || "todos"}
+              href={qs ? `?${qs}` : "/pagamentos"}
+              aria-current={ativa ? "page" : undefined}
+              className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px ${ativa ? "border-ps-green text-ps-ink" : "border-transparent text-ps-muted hover:text-ps-ink"}`}
+            >
+              {a.rotulo}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <TabelaControles
+        modulo="pagamentos"
+        colunas={[
+          { id: "empresa", rotulo: "Empresa" },
+          { id: "descricao", rotulo: "Descrição" },
+          { id: "conta", rotulo: "Conta" },
+        ]}
+      >
       {/* Tabela */}
       <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 overflow-auto min-h-[240px] max-h-[calc(100vh-300px)] print:max-h-none print:overflow-visible">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-ps-bg-2 text-ps-muted text-xs uppercase tracking-wide shadow-[0_1px_0_rgba(0,0,0,0.06)]">
             <tr>
-              <th className="text-left px-4 py-3 whitespace-nowrap">Empresa</th>
+              <th className="col-empresa text-left px-4 py-3 whitespace-nowrap">Empresa</th>
               <th className="text-left px-4 py-3 whitespace-nowrap">
                 <SortLink label="Fornecedor" field="supplier" {...sortArgs} />
               </th>
-              <th className="text-left px-4 py-3 whitespace-nowrap">Descrição</th>
+              <th className="col-descricao text-left px-4 py-3 whitespace-nowrap">Descrição</th>
               <th className="text-left px-4 py-3 whitespace-nowrap">
                 <SortLink label="Vencimento / Pagamento" field="due_date" {...sortArgs} />
               </th>
-              <th className="text-left px-4 py-3 whitespace-nowrap">Conta</th>
+              <th className="col-conta text-left px-4 py-3 whitespace-nowrap">Conta</th>
               <th className="text-right px-4 py-3 whitespace-nowrap">
                 <SortLink label="Valor" field="gross_amount" alignRight {...sortArgs} />
               </th>
@@ -242,9 +290,9 @@ export default async function PaymentsPage({
           <tbody>
             {rows.map((p: any) => (
               <tr key={p.id} className="border-t border-ps-navy/5 hover:bg-ps-bg-2/60 transition-colors">
-                <td className="px-4 py-3 whitespace-nowrap">{companyLabel(p.companies)}</td>
+                <td className="col-empresa px-4 py-3 whitespace-nowrap">{companyLabel(p.companies)}</td>
                 <td className="px-4 py-3 max-w-[240px] truncate" title={p.suppliers?.legal_name ?? undefined}>{p.suppliers?.legal_name ?? "—"}</td>
-                <td className="px-4 py-3 max-w-[280px] truncate" title={p.description}>
+                <td className="col-descricao px-4 py-3 max-w-[280px] truncate" title={p.description}>
                   <Link href={`/pagamentos/${p.id}`} className="font-medium text-ps-ink hover:underline">
                     {p.description}
                   </Link>
@@ -252,7 +300,7 @@ export default async function PaymentsPage({
                 <td className="px-4 py-3 whitespace-nowrap">
                   <InlineDueDateEdit paymentId={p.id} dueDate={p.due_date} />
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap min-w-[140px]">
+                <td className="col-conta px-4 py-3 whitespace-nowrap min-w-[140px]">
                   <InlineBankAccountEdit
                     paymentId={p.id}
                     bankAccountId={p.paying_bank_account_id ?? null}
@@ -288,6 +336,7 @@ export default async function PaymentsPage({
           </tbody>
         </table>
       </div>
+      </TabelaControles>
 
       <Pagination page={page} total={totalCount ?? rows.length} searchParams={sp} noun="pagamentos" />
     </div>
