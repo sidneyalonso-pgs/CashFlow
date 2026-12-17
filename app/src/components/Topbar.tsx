@@ -12,7 +12,7 @@ function iniciais(nome: string) {
 export function Topbar({ userEmail, userName }: { userEmail?: string; userName?: string }) {
   const nome = (userName ?? "").trim() || (userEmail ?? "").split("@")[0];
   return (
-    <header className="sticky top-0 z-30 h-0 print:hidden">
+    <header className="relative md:sticky md:top-0 z-30 h-0 print:hidden">
       <BotaoMenuMobile />
       {/* top-[14px]: a pílula do usuário (48px) ocupa y = 14–62px; as informações de estado da página ficam abaixo dela (PageHeader). O cabeçalho não se desloca ao rolar. */}
       <div className="absolute top-[14px] right-4 md:right-8 flex items-center">

@@ -17,9 +17,9 @@ export type ItemResumo = { rotulo: string; valor: string; tom?: Tom; destaque?: 
 export function ResumoFaixa({ itens }: { itens: ItemResumo[] }) {
   return (
     <div className="bg-white rounded-ps border border-ps-navy/10 shadow-ps-sm mb-4 overflow-hidden">
-      <dl className="grid grid-cols-2 lg:grid-cols-6 divide-x divide-y lg:divide-y-0 divide-ps-navy/10">
+      <dl className="grid grid-cols-2 md:grid-cols-3 gap-px bg-ps-navy/10">
         {itens.map((i) => (
-          <div key={i.rotulo} className={`px-5 py-4 min-w-0 ${i.destaque ? "bg-ps-navy-50" : ""}`}>
+          <div key={i.rotulo} className={`px-5 py-4 min-w-0 ${i.destaque ? "bg-ps-navy-50" : "bg-white"}`}>
             <dt className="text-[11px] uppercase tracking-[0.1em] text-ps-muted font-medium leading-tight flex items-center gap-1.5">
               {i.operador && <span className="text-ps-navy/40 font-semibold normal-case tracking-normal text-sm">{i.operador}</span>}
               <span className="truncate">{i.rotulo}</span>

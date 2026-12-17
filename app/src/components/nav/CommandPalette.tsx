@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Portal } from "../Portal";
 import { Icon, type IconeId } from "./icons";
 import { useNav } from "./NavProvider";
-import { DESTINOS, pontuar } from "@/lib/navigation/config";
+import { DESTINOS, destinoAtivo, pontuar } from "@/lib/navigation/config";
 
 /**
  * Paleta de comandos (Ctrl/Cmd + K). Pesquisa só no índice local de páginas e ações que o perfil
@@ -24,6 +24,8 @@ export function CommandPalette() {
 
 function Paleta({ grupos, acoes, recentes, fechar }: { grupos: ReturnType<typeof useNav>["grupos"]; acoes: ReturnType<typeof useNav>["acoes"]; recentes: ReturnType<typeof useNav>["recentes"]; fechar: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const idAtual = destinoAtivo(pathname)?.destino.id;
   const [consulta, setConsulta] = useState("");
   const [sel, setSel] = useState(0);
   const entrada = useRef<HTMLInputElement>(null);
@@ -44,7 +46,7 @@ function Paleta({ grupos, acoes, recentes, fechar }: { grupos: ReturnType<typeof
     const acao = (a: (typeof acoes)[number]): Resultado => ({ chave: a.id, label: a.label, contexto: a.modulo, href: a.href, icon: "plus", secao: "Ações rápidas" });
 
     if (!q) {
-      return [...recentes.slice(0, 5).map((d) => dest(d, "Recentes")), ...acoes.map(acao)];
+      return [...recentes.filter((d) => d.id !== idAtual).slice(0, 5).map((d) => dest(d, "Recentes")), ...acoes.map(acao)];
     }
     const nav = visiveis
       .map((d) => ({ d, p: pontuar(q, d.label, `${d.contexto} ${d.keywords.join(" ")}`) }))
@@ -59,7 +61,7 @@ function Paleta({ grupos, acoes, recentes, fechar }: { grupos: ReturnType<typeof
     // sem duplicar a mesma rota: se a ação já aponta para uma página listada, mantém só a ação
     const hrefsAcao = new Set(ac.map((r) => r.href));
     return [...ac, ...nav.filter((r) => !hrefsAcao.has(r.href))];
-  }, [consulta, grupos, acoes, recentes]);
+  }, [consulta, grupos, acoes, recentes, idAtual]);
 
   useEffect(() => setSel(0), [consulta]);
   useEffect(() => {

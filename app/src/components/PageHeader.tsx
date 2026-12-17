@@ -28,8 +28,8 @@ export function PageHeader({
 }) {
   return (
     <>
-      <div className="sticky top-0 z-20 -mx-8 -mt-8 mb-2 bg-ps-bg shadow-[0_1px_0_#E0E8E5] print:shadow-none print:static print:bg-transparent print:mx-0 print:mt-0">
-        <div className="relative px-8 max-md:pl-[72px] pt-[46px] pb-4 min-h-[112px] print:min-h-0 print:pt-0">
+      <div className="md:sticky md:top-0 z-20 -mx-8 -mt-8 mb-2 bg-ps-bg shadow-[0_1px_0_#E0E8E5] print:shadow-none print:static print:bg-transparent print:mx-0 print:mt-0">
+        <div className="relative px-8 max-md:pl-[72px] max-md:pt-[78px] pt-[46px] pb-4 md:min-h-[112px] print:min-h-0 print:pt-0">
           <div className="relative">
             {/* migalhas pelo endereço real + favorito: tela interna nova já nasce com navegação */}
             <div className="absolute bottom-full left-0 mb-1.5 max-w-[calc(100vw-120px)] print:hidden">
@@ -37,12 +37,13 @@ export function PageHeader({
             </div>
             <h1 className="text-[28px] leading-8 font-semibold tracking-tight text-ps-ink">{title}</h1>
             {subtitle && (
-              <p className="absolute left-0 top-full mt-0.5 w-[min(60ch,70vw)] text-sm text-ps-muted print:static print:w-auto">
+              <p className="md:absolute left-0 md:top-full mt-0.5 md:w-[min(60ch,70vw)] text-sm text-ps-muted print:static print:w-auto">
                 {subtitle}
               </p>
             )}
           </div>
-          {meta && <div className="absolute right-8 bottom-4 hidden md:flex flex-wrap items-center justify-end gap-2 print:hidden">{meta}</div>}
+          {/* abaixo de 1280px os chips descem para uma linha própria (não cobrem o subtítulo); a partir daí ficam no canto */}
+          {meta && <div className="hidden md:flex mt-9 xl:mt-0 xl:absolute xl:right-8 xl:bottom-4 flex-wrap items-center xl:justify-end gap-2 print:hidden">{meta}</div>}
         </div>
       </div>
       {actions && (

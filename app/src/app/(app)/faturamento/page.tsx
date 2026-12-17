@@ -113,7 +113,7 @@ export default async function FaturamentoDashboard({ searchParams }: { searchPar
         </AutoSubmitForm>
       </Toolbar>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 2xl:grid-cols-4 gap-4 mb-6">
         <StatCard label={`Receita de fee (${mesFiltro})`} value={formatBRL(totalFee)} tone="green" />
         <StatCard label={`Repasse a pagar (${mesFiltro})`} value={formatBRL(totalRepasse)} tone="red" />
         <StatCard label="Faturas pendentes (mês)" value={String(pendentes)} tone="amber" />
