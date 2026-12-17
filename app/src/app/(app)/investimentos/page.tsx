@@ -52,7 +52,7 @@ export default async function InvestmentsPage({
             <th className={thCls}>Empresa</th>
             <th className={thCls}>Conta</th>
             <th className={thCls}>Produto</th>
-            <th className={thCls}>Valor</th>
+            <th className={`${thCls} !text-right`}>Valor</th>
             <th className={thCls}>Data</th>
             <th className={thCls}></th>
           </tr>
@@ -68,7 +68,7 @@ export default async function InvestmentsPage({
                   <span className="ml-2 text-xs text-ps-muted border border-ps-navy/20 rounded px-1">saldo inicial</span>
                 )}
               </td>
-              <td className="px-4 py-3 tabular-nums font-medium">
+              <td className="px-4 py-3 tabular-nums font-medium text-right whitespace-nowrap">
                 {formatBRL(i.applied_amount)}
               </td>
               <td className="px-4 py-3 text-ps-muted">{i.applied_date}</td>

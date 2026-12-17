@@ -160,7 +160,8 @@ export default async function TransferenciasPage({
           },
           {
             header: "Descrição",
-            cell: (r: any) => <span className="text-sm text-ps-muted">{r.description ?? "—"}</span>,
+            truncate: true,
+            cell: (r: any) => r.description ?? "—",
           },
           {
             header: "Conta débito",
@@ -178,6 +179,7 @@ export default async function TransferenciasPage({
           },
           {
             header: "Valor",
+            align: "right",
             cell: (r: any) => (
               <span className={`tabular-nums font-medium ${r.tipo.includes("recebido") ? "text-ps-green-700" : "text-red-600"}`}>
                 {formatBRL(Number(r.amount))}
