@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatBRL } from "@/lib/calculations/money";
 import { DATA_CORTE } from "@/lib/corte";
+import { companyLabel } from "@/lib/format";
+import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 
 /**
  * Agenda de pagamentos e repasses (calendário mensal). Somente leitura: não baixa, não edita,
@@ -49,7 +51,7 @@ const ESTILO: Record<Item["situacao"], { chip: string; ponto: string; rotulo: st
 export default async function AgendaPagamentosPage({
   searchParams,
 }: {
-  searchParams: { mes?: string; dia?: string; tipo?: string };
+  searchParams: { mes?: string; dia?: string; tipo?: string; empresa?: string };
 }) {
   const supabase = createClient();
   const hoje = hojeBrasilia();
@@ -58,6 +60,10 @@ export default async function AgendaPagamentosPage({
   let mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.mes ?? "") ? (searchParams.mes as string) : hoje.slice(0, 7);
   if (mes < MES_MIN) mes = MES_MIN;
   const tipo = searchParams.tipo === "repasses" || searchParams.tipo === "pagamentos" ? searchParams.tipo : "todos";
+
+  // empresa: só aceita um UUID existente na lista (qualquer outro valor vira "todas")
+  const { data: empresas } = await supabase.from("companies").select("id, legal_name, trade_name").order("legal_name");
+  const empresa = (empresas ?? []).some((c: any) => c.id === searchParams.empresa) ? (searchParams.empresa as string) : "";
 
   const [ano, mesNum] = mes.split("-").map(Number);
   const diasNoMes = new Date(Date.UTC(ano, mesNum, 0)).getUTCDate();
@@ -68,13 +74,15 @@ export default async function AgendaPagamentosPage({
   // pagamentos do mês pelo vencimento (pagina para passar do limite de 1000 linhas do PostgREST)
   const linhas: any[] = [];
   for (let de = 0; de < 5000; de += 1000) {
-    const { data } = await supabase
+    let q = supabase
       .from("payments")
       .select("id, description, gross_amount, due_date, status, effective_payment_date, companies(trade_name, legal_name), suppliers(legal_name)")
       .is("deleted_at", null)
       .neq("status", "cancelado")
       .gte("due_date", primeiro)
-      .lte("due_date", ultimo)
+      .lte("due_date", ultimo);
+    if (empresa) q = q.eq("company_id", empresa);
+    const { data } = await q
       .order("due_date", { ascending: true })
       .order("id", { ascending: true })
       .range(de, de + 999);
@@ -91,13 +99,15 @@ export default async function AgendaPagamentosPage({
   }
 
   // vencidos em aberto (qualquer mês): aviso no topo, sem entrar no calendário
-  const { count: vencidosTotal } = await supabase
+  let qv = supabase
     .from("payments")
     .select("id", { count: "exact", head: true })
     .is("deleted_at", null)
     .neq("status", "pago")
     .neq("status", "cancelado")
     .lt("due_date", hoje);
+  if (empresa) qv = qv.eq("company_id", empresa);
+  const { count: vencidosTotal } = await qv;
 
   const todos: Item[] = linhas.map((p) => {
     const pago = p.status === "pago";
@@ -141,6 +151,7 @@ export default async function AgendaPagamentosPage({
     const t = over.tipo ?? tipo;
     p.set("mes", m);
     if (t !== "todos") p.set("tipo", t);
+    if (empresa) p.set("empresa", empresa);
     if (over.dia) p.set("dia", over.dia);
     return `/pagamentos/agenda?${p.toString()}`;
   };
@@ -182,6 +193,22 @@ export default async function AgendaPagamentosPage({
             <Link href={href({ mes: hoje.slice(0, 7), dia: null })} className="ml-1 text-sm text-ps-green hover:underline">Ir para hoje</Link>
           )}
         </div>
+        <AutoSubmitForm className="flex items-center gap-2">
+          <input type="hidden" name="mes" value={mes} />
+          {tipo !== "todos" && <input type="hidden" name="tipo" value={tipo} />}
+          <label htmlFor="agenda-empresa" className="text-sm text-ps-muted">Empresa</label>
+          <select
+            id="agenda-empresa"
+            name="empresa"
+            defaultValue={empresa}
+            className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"
+          >
+            <option value="">Todas as empresas</option>
+            {(empresas ?? []).map((c: any) => (
+              <option key={c.id} value={c.id}>{companyLabel(c)}</option>
+            ))}
+          </select>
+        </AutoSubmitForm>
         <nav aria-label="Tipo de lançamento" className="flex flex-wrap gap-1 rounded-ps-sm border border-ps-navy/10 bg-white p-1">
           {abas.map((a) => (
             <Link
