@@ -13,6 +13,9 @@ import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { Pagination, parsePage, pageRange } from "@/components/Pagination";
 import { TabelaControles } from "@/components/TabelaControles";
 import { DetalheLinha } from "@/components/DetalheLinha";
+import { CriticidadeBadge } from "@/components/CriticidadeBadge";
+import { ViewsSalvas } from "@/components/ViewsSalvas";
+import { EmpresaLembrada } from "@/components/EmpresaLembrada";
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 const ROTULO_STATUS: Record<string, string> = {
@@ -246,6 +249,9 @@ export default async function PaymentsPage({
         </AutoSubmitForm>
       </Toolbar>
 
+      <EmpresaLembrada param="company_id" />
+      <div className="flex justify-end mb-2"><ViewsSalvas modulo="pagamentos" /></div>
+
       {/* Abas de status: mesma semântica do filtro anterior, só muda a apresentação */}
       <nav aria-label="Status dos pagamentos" className="flex flex-wrap gap-1 border-b border-ps-navy/10 mb-3 print:hidden">
         {ABAS_STATUS.map((a) => {
@@ -335,7 +341,10 @@ export default async function PaymentsPage({
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap tabular-nums text-right font-medium text-ps-ink">{formatBRL(p.gross_amount)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <StatusBadge status={p.displayStatus} />
+                  <div className="flex flex-col items-start">
+                    <StatusBadge status={p.displayStatus} />
+                    {p.displayStatus === "em_aberto" && <CriticidadeBadge vencimento={p.due_date} />}
+                  </div>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <PaymentRowActions

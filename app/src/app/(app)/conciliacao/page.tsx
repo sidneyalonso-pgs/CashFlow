@@ -62,7 +62,7 @@ function fmtDate(iso: string) {
 export default async function ReconciliationPage({
   searchParams,
 }: {
-  searchParams: { open?: string; conta?: string };
+  searchParams: { open?: string; conta?: string; vis?: string; q?: string };
 }) {
   const supabase = createClient();
   const openImportId = searchParams.open;
@@ -480,10 +480,47 @@ export default async function ReconciliationPage({
     }
   }
 
+  // Visão do workspace (só apresentação): situação e busca. Não altera linhas nem regras de match.
+  const vis = searchParams.vis === "conciliadas" || searchParams.vis === "pendentes" ? searchParams.vis : "todas";
+  const buscaConc = (searchParams.q ?? "").trim().slice(0, 80);
+  const buscaNorm = buscaConc.toLowerCase();
+  const buscaDigitos = /^[\d.,]+$/.test(buscaConc) ? buscaConc.replace(/\D/g, "") : "";
+  const casaBusca = (e: any) =>
+    !buscaNorm ||
+    String(e.bank_description ?? "").toLowerCase().includes(buscaNorm) ||
+    (!!buscaDigitos && Number(e.amount).toFixed(2).replace(".", "").includes(buscaDigitos));
+  const entriesVis = vis === "conciliadas" ? [] : entries.filter(casaBusca);
+  const reconciledVis = vis === "pendentes" ? [] : reconciledEntries.filter(casaBusca);
+  const somaDir = (l: any[], dir: string) => l.filter((e) => e.direction === dir).reduce((s, e) => s + Number(e.amount), 0);
+  const pendEntrada = somaDir(entries, "entrada");
+  const pendSaida = somaDir(entries, "saida");
+  const baseWs = openImportId ? `/conciliacao?open=${openImportId}` : `/conciliacao?conta=${contaAbertaId}`;
+  const hrefWs = (v: string) => `${baseWs}&vis=${v}${buscaConc ? `&q=${encodeURIComponent(buscaConc)}` : ""}`;
+  const brlWs = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
   const workspace = (
                   <div>
                     <DailyBalancePanel rows={dailyRows} accountLabel={dailyLabel} periodLabel={dailyPeriod} />
                     <AutoMatchPanel proposals={proposals} />
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-ps-navy/5">
+                      <nav aria-label="Situação das linhas" className="flex gap-1 rounded-ps-sm border border-ps-navy/10 bg-white p-1">
+                        {([["pendentes", `Pendentes (${entries.length})`], ["conciliadas", `Conciliadas (${reconciledEntries.length})`], ["todas", "Todas"]] as const).map(([v, r]) => (
+                          <Link key={v} href={hrefWs(v)} aria-current={vis === v ? "page" : undefined} className={`px-3 py-1.5 rounded-ps-sm text-sm ${vis === v ? "bg-ps-navy text-white" : "text-ps-muted hover:text-ps-ink"}`}>{r}</Link>
+                        ))}
+                      </nav>
+                      <form action="/conciliacao" className="flex items-center gap-2">
+                        {openImportId ? <input type="hidden" name="open" value={openImportId} /> : <input type="hidden" name="conta" value={contaAbertaId ?? ""} />}
+                        <input type="hidden" name="vis" value={vis} />
+                        <input type="search" name="q" defaultValue={buscaConc} placeholder="Buscar descrição ou valor" aria-label="Buscar na descrição do banco ou pelo valor" className="rounded-ps-sm border border-ps-navy/15 px-3 py-1.5 text-sm bg-white w-56" />
+                        <button type="submit" className="rounded-ps-sm border border-ps-navy/15 px-3 py-1.5 text-sm hover:bg-ps-bg-2">Buscar</button>
+                        {buscaConc && <Link href={`${baseWs}&vis=${vis}`} className="text-sm text-ps-muted hover:text-ps-ink">Limpar</Link>}
+                      </form>
+                    </div>
+                    {entries.length > 0 && (
+                      <p className="px-4 py-2 text-xs text-ps-muted border-b border-ps-navy/5">
+                        Pendências deste escopo: <strong className="tabular-nums text-ps-ink">{brlWs(pendEntrada)}</strong> em entradas e <strong className="tabular-nums text-ps-ink">{brlWs(pendSaida)}</strong> em saídas. {proposals.length > 0 ? `${proposals.length} sugestão(ões) automática(s) acima aguardam a sua confirmação.` : "Sem sugestões automáticas no momento."}
+                      </p>
+                    )}
                     <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead className="bg-ps-bg-2 text-ps-muted text-xs uppercase tracking-wide">
@@ -497,7 +534,7 @@ export default async function ReconciliationPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {entries.map((entry: any) => (
+                        {entriesVis.map((entry: any) => (
                           <ReconcileRow
                             key={entry.id}
                             entry={entry}
@@ -508,7 +545,7 @@ export default async function ReconciliationPage({
                             }
                           />
                         ))}
-                        {reconciledEntries.map((entry: any) => (
+                        {reconciledVis.map((entry: any) => (
                           <ReconcileRow
                             key={entry.id}
                             entry={entry}
@@ -516,10 +553,16 @@ export default async function ReconciliationPage({
                             reconciled={reconciledMap[entry.id] ?? null}
                           />
                         ))}
-                        {entries.length === 0 && reconciledEntries.length === 0 && (
+                        {entriesVis.length === 0 && reconciledVis.length === 0 && (
                           <tr>
                             <td colSpan={6} className="px-4 py-8 text-center text-ps-muted">
-                              Nenhuma entrada encontrada neste extrato.
+                              {entries.length === 0 && reconciledEntries.length === 0
+                                ? "Nenhuma entrada encontrada neste extrato."
+                                : buscaConc
+                                  ? "Nenhuma linha encontrada para esta busca."
+                                  : vis === "pendentes"
+                                    ? "Nenhuma linha pendente neste escopo."
+                                    : "Nenhuma linha conciliada neste escopo."}
                             </td>
                           </tr>
                         )}

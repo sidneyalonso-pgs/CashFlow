@@ -2,10 +2,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
+import { CriticidadeBadge } from "@/components/CriticidadeBadge";
 import { formatBRL } from "@/lib/calculations/money";
 import { DATA_CORTE } from "@/lib/corte";
 import { companyLabel } from "@/lib/format";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
+import { EmpresaLembrada } from "@/components/EmpresaLembrada";
 
 /**
  * Agenda de pagamentos e repasses (calendário mensal). Somente leitura: não baixa, não edita,
@@ -179,6 +181,8 @@ export default async function AgendaPagamentosPage({
         subtitle="Calendário de vencimentos e repasses. Somente leitura."
       />
 
+      <EmpresaLembrada param="empresa" />
+
       {/* navegação do mês + tipo */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -347,7 +351,12 @@ export default async function AgendaPagamentosPage({
                       <td className="px-4 py-2.5 max-w-[280px] truncate text-ps-muted" title={i.descricao}>{i.descricao || "—"}</td>
                       <td className="px-4 py-2.5 text-ps-muted">{i.empresa}</td>
                       <td className="px-4 py-2.5">{i.repasse ? <span className="rounded px-1.5 py-0.5 text-xs bg-purple-100 text-purple-700">Repasse</span> : <span className="text-ps-muted">Pagamento</span>}</td>
-                      <td className="px-4 py-2.5"><StatusBadge status={i.situacao === "pago" ? "pago" : i.situacao === "vencido" ? "em_aberto" : "provisionado"} /></td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex flex-col items-start">
+                          <StatusBadge status={i.situacao === "pago" ? "pago" : i.situacao === "vencido" ? "em_aberto" : "provisionado"} />
+                          {i.situacao === "vencido" && <CriticidadeBadge vencimento={i.dia} />}
+                        </div>
+                      </td>
                       <td className="px-4 py-2.5 text-right tabular-nums">{formatBRL(i.valor)}</td>
                     </tr>
                   ))}

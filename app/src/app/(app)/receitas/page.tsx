@@ -13,6 +13,8 @@ import { RevenueRowActions } from "./RevenueRowActions";
 import { InlineRevenueBankAccountEdit } from "./InlineRevenueBankAccountEdit";
 import { TabelaControles } from "@/components/TabelaControles";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
+import { ViewsSalvas } from "@/components/ViewsSalvas";
+import { EmpresaLembrada } from "@/components/EmpresaLembrada";
 import { Pagination, parsePage, pageRange } from "@/components/Pagination";
 
 function SortLink({ label, field, currentSort, currentDir, searchParams }: any) {
@@ -147,6 +149,9 @@ export default async function RevenuesPage({
           <Link href="/receitas" className="text-sm text-ps-muted underline self-center">Limpar</Link>
         </AutoSubmitForm>
       </Toolbar>
+
+      <EmpresaLembrada param="company_id" />
+      <div className="flex justify-end mb-2"><ViewsSalvas modulo="receitas" /></div>
 
       <TabelaControles
         modulo="receitas"
