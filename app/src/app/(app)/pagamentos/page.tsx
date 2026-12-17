@@ -24,7 +24,9 @@ function SortLink({
   currentSort,
   currentDir,
   searchParams,
+  alignRight,
 }: {
+  alignRight?: boolean;
   label: string;
   field: string;
   currentSort: string;
@@ -40,7 +42,7 @@ function SortLink({
   params.set("sort_dir", nextDir);
 
   return (
-    <Link href={`?${params.toString()}`} className="flex items-center gap-1 hover:text-ps-ink transition-colors group">
+    <Link href={`?${params.toString()}`} className={`flex items-center gap-1 hover:text-ps-ink transition-colors group ${alignRight ? "justify-end" : ""}`}>
       {label}
       <span className={`text-[10px] ${isActive ? "text-ps-green" : "text-ps-muted/40 group-hover:text-ps-muted"}`}>
         {isActive ? (currentDir === "desc" ? "↓" : "↑") : "↕"}
@@ -116,6 +118,7 @@ export default async function PaymentsPage({
   }));
 
   const sp = searchParams as Record<string, string | undefined>;
+  const temFiltro = !!(searchParams.company_id || searchParams.supplier_id || searchParams.status || searchParams.date_from || searchParams.date_to);
   const sortArgs = { currentSort: sortBy, currentDir: searchParams.sort_dir ?? "desc", searchParams: sp };
 
   return (
@@ -229,8 +232,8 @@ export default async function PaymentsPage({
                 <SortLink label="Vencimento / Pagamento" field="due_date" {...sortArgs} />
               </th>
               <th className="text-left px-4 py-3 whitespace-nowrap">Conta</th>
-              <th className="text-left px-4 py-3 whitespace-nowrap">
-                <SortLink label="Valor" field="gross_amount" {...sortArgs} />
+              <th className="text-right px-4 py-3 whitespace-nowrap">
+                <SortLink label="Valor" field="gross_amount" alignRight {...sortArgs} />
               </th>
               <th className="text-left px-4 py-3 whitespace-nowrap">Status</th>
               <th className="text-left px-4 py-3 whitespace-nowrap">Ações</th>
@@ -240,8 +243,8 @@ export default async function PaymentsPage({
             {rows.map((p: any) => (
               <tr key={p.id} className="border-t border-ps-navy/5 hover:bg-ps-bg-2/60 transition-colors">
                 <td className="px-4 py-3 whitespace-nowrap">{companyLabel(p.companies)}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{p.suppliers?.legal_name ?? "—"}</td>
-                <td className="px-4 py-3 whitespace-nowrap">
+                <td className="px-4 py-3 max-w-[240px] truncate" title={p.suppliers?.legal_name ?? undefined}>{p.suppliers?.legal_name ?? "—"}</td>
+                <td className="px-4 py-3 max-w-[280px] truncate" title={p.description}>
                   <Link href={`/pagamentos/${p.id}`} className="font-medium text-ps-ink hover:underline">
                     {p.description}
                   </Link>
@@ -257,7 +260,7 @@ export default async function PaymentsPage({
                     bankAccounts={bankAccountOptions}
                   />
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap tabular-nums">{formatBRL(p.gross_amount)}</td>
+                <td className="px-4 py-3 whitespace-nowrap tabular-nums text-right font-medium text-ps-ink">{formatBRL(p.gross_amount)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <StatusBadge status={p.displayStatus} />
                 </td>
@@ -275,7 +278,10 @@ export default async function PaymentsPage({
             {rows.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-4 py-8 text-center text-ps-muted">
-                  Nenhum pagamento encontrado.
+                  {temFiltro ? "Nenhum pagamento encontrado com estes filtros." : "Nenhum pagamento encontrado."}
+                  {temFiltro && (
+                    <Link href="/pagamentos" className="ml-2 underline text-ps-ink">Limpar filtros</Link>
+                  )}
                 </td>
               </tr>
             )}
