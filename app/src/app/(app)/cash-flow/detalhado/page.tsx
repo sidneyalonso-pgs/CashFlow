@@ -226,10 +226,13 @@ export default async function CashFlowDetalhadoPage({
     ? (priorInvestmentsRaw ?? []).filter((i: any) => i.bank_account_id === bankAccountId)
     : (priorInvestmentsRaw ?? []);
 
+  // Saldo inicial de TODAS as contas do escopo, inclusive as marcadas fora do caixa disponível (ex.: Controle
+  // Pilotos). Os movimentos dessas contas já entram nas entradas e saídas abaixo; deixar só o saldo inicial de
+  // fora subtraía esse valor de todos os dias e a abertura não batia com o saldo administrativo do Cash Flow.
   const initialCashBalance = sumMoney(
-    (bankAccountId ? (allBankAccounts ?? []).filter((a: any) => a.id === bankAccountId) : allBankAccounts ?? [])
-      .filter((a: any) => a.counts_as_available_cash)
-      .map((a: any) => a.initial_balance)
+    (bankAccountId ? (allBankAccounts ?? []).filter((a: any) => a.id === bankAccountId) : allBankAccounts ?? []).map(
+      (a: any) => a.initial_balance
+    )
   );
   const blockedBalance = sumMoney(
     (bankAccountId ? (allBankAccounts ?? []).filter((a: any) => a.id === bankAccountId) : allBankAccounts ?? []).map(
