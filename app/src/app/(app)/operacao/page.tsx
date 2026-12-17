@@ -478,8 +478,8 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
       tom: !ultimaRef || diasSemLancar > 3 ? "critico" : diasSemLancar > 0 ? "atencao" : "ok",
     });
   }
-  linhasMonitor.push({ nome: "Faturamento", status: "Ciclos ainda sem parâmetro: verificar no módulo", ref: "", href: "/faturamento", tom: "neutro" });
-  linhasMonitor.push({ nome: "Recorrências", status: "Sem verificação automática nesta versão", ref: "", href: "/pagamentos/recorrentes", tom: "neutro" });
+  linhasMonitor.push({ nome: "Faturamento", status: "Não monitorado (sem parâmetro de ciclo): verificar no módulo", ref: "", href: "/faturamento", tom: "neutro" });
+  linhasMonitor.push({ nome: "Recorrências", status: "Não monitorado (sem verificação automática)", ref: "", href: "/pagamentos/recorrentes", tom: "neutro" });
 
   // ───────── KPIs ─────────
   const kpi = {
@@ -573,7 +573,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
           rotulo={`A pagar em 7 dias (até ${dataBR(ate7).slice(0, 5)})`}
           indisp={indisponiveis.has("pagamentos")}
           valor={formatBRL(kpi.prox.v)}
-          sec={`${kpi.prox.n} lançamentos · ${kpi.prox.hoje} hoje`}
+          sec={`${kpi.prox.n} lançamentos · ${kpi.prox.hoje} hoje + ${kpi.prox.n - kpi.prox.hoje} nos próximos dias`}
           tom={kpi.prox.n ? "atencao" : "ok"}
         />
         <Kpi
@@ -615,6 +615,7 @@ export default async function MinhaOperacaoPage({ searchParams }: { searchParams
       <section className="bg-white rounded-ps border border-ps-navy/10 shadow-ps-sm">
         <div className="px-4 py-3 border-b border-ps-navy/10 flex flex-wrap items-center gap-3">
           <h2 className="text-sm font-semibold text-ps-ink mr-2">Fila de trabalho</h2>
+          <p className="text-xs text-ps-muted mr-2">{fila.length} tarefa(s) · {fila.reduce((t, p) => t + (p.qtd ?? 0), 0)} lançamento(s)</p>
           <nav className="flex gap-1" aria-label="Prioridade">
             {(
               [

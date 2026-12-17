@@ -11,6 +11,7 @@ import { RevenueSettleButton } from "./RevenueSettleButton";
 import { EditRevenueButton } from "./EditRevenueButton";
 import { RevenueRowActions } from "./RevenueRowActions";
 import { InlineRevenueBankAccountEdit } from "./InlineRevenueBankAccountEdit";
+import { TabelaControles } from "@/components/TabelaControles";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { Pagination, parsePage, pageRange } from "@/components/Pagination";
 
@@ -147,27 +148,37 @@ export default async function RevenuesPage({
         </AutoSubmitForm>
       </Toolbar>
 
+      <TabelaControles
+        modulo="receitas"
+        colunas={[
+          { id: "empresa", rotulo: "Empresa" },
+          { id: "descricao", rotulo: "Descrição" },
+          { id: "conta", rotulo: "Conta" },
+        ]}
+      >
       <DataTable
         rows={revenues ?? []}
         rowKey={(r: any) => r.id}
         columns={[
-          { header: "Empresa", cell: (r: any) => companyLabel(r.companies) },
+          { id: "empresa", header: "Empresa", cell: (r: any) => companyLabel(r.companies) },
           {
             header: <SortLink label="Categoria" field="category" currentSort={sp.sort_by} currentDir={sp.sort_dir ?? "desc"} searchParams={sp} />,
             cell: (r: any) => r.categories?.name ?? "—",
           },
-          { header: "Descrição", cell: (r: any) => <span className="font-medium text-ps-ink">{r.description}</span> },
+          { id: "descricao", truncate: true, header: "Descrição", cell: (r: any) => <span className="font-medium text-ps-ink" title={r.description}>{r.description}</span> },
           {
             header: <SortLink label="Data" field="expected_date" currentSort={sp.sort_by} currentDir={sp.sort_dir ?? "desc"} searchParams={sp} />,
             cell: (r: any) => r.expected_date,
           },
           {
+            align: "right",
             header: <SortLink label="Valor" field="amount" currentSort={sp.sort_by} currentDir={sp.sort_dir ?? "desc"} searchParams={sp} />,
             cell: (r: any) => (
               <span className="tabular-nums text-ps-green-700">{formatBRL(r.realized_amount ?? r.expected_amount)}</span>
             ),
           },
           {
+            id: "conta",
             header: "Conta",
             cell: (r: any) => (
               <InlineRevenueBankAccountEdit
@@ -199,6 +210,7 @@ export default async function RevenuesPage({
           },
         ]}
       />
+      </TabelaControles>
 
       <Pagination page={page} total={totalCount ?? (revenues ?? []).length} searchParams={sp as Record<string, string | undefined>} noun="receitas" />
     </div>

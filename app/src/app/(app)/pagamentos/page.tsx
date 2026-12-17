@@ -12,6 +12,15 @@ import { PaymentRowActions } from "./PaymentRowActions";
 import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { Pagination, parsePage, pageRange } from "@/components/Pagination";
 import { TabelaControles } from "@/components/TabelaControles";
+import { DetalheLinha } from "@/components/DetalheLinha";
+const dataBR = (iso: string) => iso.split("-").reverse().join("/");
+
+const ROTULO_STATUS: Record<string, string> = {
+  pago: "Pago",
+  cancelado: "Cancelado",
+  provisionado: "Provisionado (futuro)",
+  em_aberto: "Em aberto (vencido)",
+};
 
 const ABAS_STATUS = [
   { valor: "", rotulo: "Todos" },
@@ -85,7 +94,7 @@ export default async function PaymentsPage({
 
   let query = supabase
     .from("payments")
-    .select("id, description, gross_amount, due_date, status, paying_bank_account_id, companies(legal_name, trade_name), suppliers(legal_name), bank_accounts:paying_bank_account_id(nickname, bank_name)", { count: "exact" })
+    .select("id, description, gross_amount, due_date, status, paying_bank_account_id, companies(legal_name, trade_name), suppliers(legal_name), effective_payment_date, categories(name), cost_centers(name), bank_accounts:paying_bank_account_id(nickname, bank_name)", { count: "exact" })
     .is("deleted_at", null)
     // desempate por id: sem ele, linhas com a mesma data podem repetir ou sumir entre páginas
     .order(sortBy, { ascending: sortDir })
@@ -293,9 +302,25 @@ export default async function PaymentsPage({
                 <td className="col-empresa px-4 py-3 whitespace-nowrap">{companyLabel(p.companies)}</td>
                 <td className="px-4 py-3 max-w-[240px] truncate" title={p.suppliers?.legal_name ?? undefined}>{p.suppliers?.legal_name ?? "—"}</td>
                 <td className="col-descricao px-4 py-3 max-w-[280px] truncate" title={p.description}>
-                  <Link href={`/pagamentos/${p.id}`} className="font-medium text-ps-ink hover:underline">
-                    {p.description}
-                  </Link>
+                  <DetalheLinha
+                    titulo={p.description}
+                    subtitulo={p.suppliers?.legal_name ?? undefined}
+                    campos={[
+                      { rotulo: "Empresa", valor: companyLabel(p.companies) },
+                      { rotulo: "Fornecedor", valor: p.suppliers?.legal_name ?? "" },
+                      { rotulo: "Valor", valor: formatBRL(p.gross_amount) },
+                      { rotulo: "Status", valor: ROTULO_STATUS[p.displayStatus] ?? p.displayStatus },
+                      { rotulo: "Vencimento", valor: p.due_date ? dataBR(p.due_date) : "" },
+                      { rotulo: "Pago em", valor: p.effective_payment_date ? dataBR(p.effective_payment_date) : "" },
+                      { rotulo: "Conta de pagamento", valor: (p.bank_accounts as any)?.nickname ?? (p.bank_accounts as any)?.bank_name ?? "" },
+                      { rotulo: "Categoria", valor: (p.categories as any)?.name ?? "" },
+                      { rotulo: "Centro de custo", valor: (p.cost_centers as any)?.name ?? "" },
+                    ]}
+                    links={[
+                      { href: `/pagamentos/${p.id}`, rotulo: "Abrir lançamento completo" },
+                      ...(p.displayStatus === "em_aberto" ? [{ href: "/pagamentos/baixa-em-massa?vencidos=1", rotulo: "Revisar vencidos" }] : []),
+                    ]}
+                  />
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <InlineDueDateEdit paymentId={p.id} dueDate={p.due_date} />

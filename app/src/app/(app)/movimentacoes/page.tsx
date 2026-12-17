@@ -96,7 +96,7 @@ export default async function MovementsPage({
         rowKey={(m: any) => m.id}
         columns={[
           { header: "Empresa", cell: (m: any) => companyLabel(m.companies) },
-          { header: "Fornecedor", cell: (m: any) => m.suppliers?.legal_name ?? "—" },
+          { header: "Fornecedor", truncate: true, cell: (m: any) => m.suppliers?.legal_name ?? "—" },
           {
             header: "Descrição",
             cell: (m: any) => (
@@ -109,6 +109,7 @@ export default async function MovementsPage({
           { header: "Direção", cell: () => "Saída" },
           { header: "Vencimento", cell: (m: any) => m.due_date },
           {
+            align: "right",
             header: "Valor",
             cell: (m: any) => (
               <span className="tabular-nums">
@@ -152,6 +153,7 @@ export default async function MovementsPage({
               },
               { header: "Data", cell: (i: any) => i.applied_date },
               {
+                align: "right",
                 header: "Valor",
                 cell: (i: any) => (
                   <span className="tabular-nums font-medium">
