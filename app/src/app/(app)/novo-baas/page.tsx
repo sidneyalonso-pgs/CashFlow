@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default function NovoBaasPage() {
   return (
     <div>
-      <PageHeader title="Novo contrato BaaS / setup" subtitle="Escolha o tipo, informe as condições combinadas com o cliente. O financeiro confere e provisiona." />
+      <PageHeader title="Novo contrato BaaS / Setup" subtitle="Escolha o tipo e informe as condições. O financeiro confere." />
       <NovoBaasForm />
     </div>
   );

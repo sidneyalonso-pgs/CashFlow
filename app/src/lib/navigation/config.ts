@@ -103,7 +103,7 @@ export const NAV: NavGroup[] = [
           { id: "faturamento-clientes", label: "Clientes", href: "/faturamento/clientes", keywords: ["cliente", "introducer", "conta"] },
           { id: "faturamento-tarifas", label: "Tarifas", href: "/faturamento/tarifas", keywords: ["tarifa", "preco", "taxa"] },
           { id: "faturamento-demonstrativos", label: "Demonstrativos", href: "/faturamento/faturas", keywords: ["fatura", "demonstrativo", "emitir"], alias: ["/faturamento/emitir", "/faturamento/relatorio"] },
-          { id: "faturamento-novo-baas", label: "Novo contrato BaaS / setup", href: "/novo-baas", keywords: ["contrato", "baas", "setup", "novo", "solicitação"], escrita: true },
+          { id: "faturamento-novo-baas", label: "Novo contrato BaaS / Setup", href: "/novo-baas", keywords: ["contrato", "baas", "setup", "novo", "solicitação"], escrita: true },
           { id: "faturamento-meus-contratos", label: "Meus contratos", href: "/novo-baas/meus", keywords: ["contrato", "baas"] },
           { id: "faturamento-setup", label: "Débitos de setup", href: "/faturamento/setup", keywords: ["setup", "debito"] },
           { id: "faturamento-saldos", label: "Remuneração de saldos", href: "/faturamento/saldos", keywords: ["saldo", "remuneracao", "rendimento"] },
