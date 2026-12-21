@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/serviceRole";
 import { avisarSlack, brl, dataBR } from "@/lib/slack";
-import { PRODUTOS_REPASSE, type ContaRecebimento, type FaixaMes, type Repasse } from "./produtos";
+import { PRODUTOS_REPASSE, TRATAMENTOS, type ContaRecebimento, type FaixaMes, type Repasse, type Taxas } from "./produtos";
 
 export type ParcelaInput = { valor: string; vencimento: string };
 
@@ -57,7 +57,7 @@ export async function enviarContratoBaaS(input: {
   cliente_nome: string; cliente_cnpj: string; num_conta: string; observacao: string;
   anexo_path: string;
   inicio_cobranca: string; // YYYY-MM
-  master: FaixaMes[]; sub: FaixaMes[]; taxa_abertura: string;
+  master: FaixaMes[]; sub: FaixaMes[]; taxa_abertura: string; taxas: Taxas;
   pagamento: { tipo: "conta" | "pix"; destino: string };
   tem_introducer: boolean; introducer_nome: string; introducer_cnpj: string; repasses: Repasse[];
   parcelas: ParcelaInput[];
@@ -82,6 +82,16 @@ export async function enviarContratoBaaS(input: {
   if (!m.ok!.length) return { error: "Informe ao menos uma faixa da mensalidade da conta Master." };
   const taxa = input.taxa_abertura === "" ? 0 : Number(String(input.taxa_abertura).replace(",", "."));
   if (!Number.isFinite(taxa) || taxa < 0) return { error: "Taxa de abertura inválida." };
+
+  // taxas por transação: valor + o que fazer com ela (evita faturar duas vezes)
+  const taxasOk: Record<string, { valor: number; trat: string; mes: string | null }> = {};
+  for (const k of ["pix_in", "pix_out", "ted"] as const) {
+    const t = input.taxas?.[k];
+    const valor = t?.valor === "" || t?.valor == null ? 0 : Number(String(t.valor).replace(",", "."));
+    if (!t || !TRATAMENTOS[t.trat] || !Number.isFinite(valor) || valor < 0 || valor > 1e6) return { error: "Confira as taxas de Pix e TED (valor e tratamento)." };
+    if (t.trat === "depois" && !/^\d{4}-\d{2}$/.test(t.mes)) return { error: "Taxa marcada como \"cobrar depois\": informe a partir de qual mês." };
+    taxasOk[k] = { valor, trat: t.trat, mes: t.trat === "depois" ? t.mes : null };
+  }
 
   let introducer: { nome: string; cnpj: string; repasses: { produto: string; perc: number }[] } | null = null;
   if (input.tem_introducer) {
@@ -121,7 +131,7 @@ export async function enviarContratoBaaS(input: {
   const { count } = await supabase.from("setup_parcelas").select("id", { count: "exact", head: true }).gte("created_at", desde);
   if ((count ?? 0) + parcelas.length > LIMITE_PARCELAS_POR_HORA) return { error: "Muitos envios em pouco tempo. Tente novamente em alguns minutos." };
 
-  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, introducer };
+  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, taxas: taxasOk, introducer };
   const codigo = `BAAS-${hoje.replace(/-/g, "")}-${randomUUID().slice(0, 4).toUpperCase()}`;
   const { error } = await supabase.from("setup_parcelas").insert(
     parcelas.map((p) => ({

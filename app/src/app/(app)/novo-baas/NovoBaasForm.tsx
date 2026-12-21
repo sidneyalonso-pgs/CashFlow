@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { enviarContratoBaaS, listarContasRecebimento, prepararUploadContrato } from "./actions";
-import { PRODUTOS_REPASSE, type ContaRecebimento, type FaixaMes, type Repasse } from "./produtos";
+import { PRODUTOS_REPASSE, TAXAS_ROTULO, TRATAMENTOS, mesesDoCalendario, taxaVazia, type ContaRecebimento, type FaixaMes, type Repasse, type Taxa, type TaxaTrat, type Taxas } from "./produtos";
 
 const campo = "w-full rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm";
 const rotulo = "block text-xs font-medium text-ps-muted mb-1";
@@ -32,7 +32,50 @@ function Faixas({ faixas, onChange }: { faixas: FaixaMes[]; onChange: (f: FaixaM
   );
 }
 
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const rotuloMes = (ym: string) => MESES[Number(ym.slice(5)) - 1] + "/" + ym.slice(2, 4);
+const faixasNum = (fs: FaixaMes[]) => fs.filter((f) => f.de !== "" && f.valor !== "" && Number(f.de) >= 1).map((f) => ({ de: Number(f.de), ate: f.ate === "" ? null : Number(f.ate), valor: Number(String(f.valor).replace(",", ".")) }));
+
+/** Calendário de mensalidade: cada mês real com o valor combinado, a partir do início da cobrança. */
+function Calendario({ titulo, inicio, faixas }: { titulo: string; inicio: string; faixas: FaixaMes[] }) {
+  const fx = faixasNum(faixas);
+  const meses = mesesDoCalendario(inicio, fx);
+  return (
+    <div>
+      <p className="text-xs font-medium text-ps-ink mb-1">{titulo}</p>
+      {!meses.length || !fx.length ? <p className="text-xs text-ps-muted">Informe o início da cobrança e ao menos uma faixa.</p> : (
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+          {meses.map((m, i) => (
+            <div key={m.ym} className={"rounded-ps-sm border px-1.5 py-1 text-center " + (m.valor === null ? "border-ps-navy/10 text-ps-muted" : "border-ps-navy/20 bg-ps-bg-2 text-ps-ink")}>
+              <div className="text-[10px] uppercase tracking-wide text-ps-muted">{rotuloMes(m.ym)} · mês {i + 1}</div>
+              <div className="text-xs tabular-nums">{m.valor === null ? "—" : brl(m.valor)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CampoTaxa({ rotuloTxt, t, onChange }: { rotuloTxt: string; t: Taxa; onChange: (t: Taxa) => void }) {
+  return (
+    <div className="grid sm:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1.3fr)_9rem] gap-3 items-end">
+      <p className="text-sm text-ps-ink self-center">{rotuloTxt}</p>
+      <div><label className={rotulo}>Valor (R$)</label><input type="number" step="0.01" min="0" className={campo} value={t.valor} onChange={(e) => onChange({ ...t, valor: e.target.value })} /></div>
+      <div><label className={rotulo}>O que fazer com essa taxa</label>
+        <select className={campo} value={t.trat} onChange={(e) => onChange({ ...t, trat: e.target.value as TaxaTrat })}>
+          {Object.entries(TRATAMENTOS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </div>
+      <div>{t.trat === "depois" && <><label className={rotulo}>A partir de</label><input type="month" className={campo} value={t.mes} onChange={(e) => onChange({ ...t, mes: e.target.value })} /></>}</div>
+    </div>
+  );
+}
+
 export function NovoBaasForm() {
+  const [taxas, setTaxas] = useState<Taxas>({ pix_in: taxaVazia(), pix_out: taxaVazia(), ted: taxaVazia() });
+  const [inicio, setInicio] = useState("");
   const [parcelas, setParcelas] = useState([{ valor: "", vencimento: "" }]);
   const [master, setMaster] = useState<FaixaMes[]>([vazia()]);
   const [sub, setSub] = useState<FaixaMes[]>([vazia()]);
@@ -63,7 +106,7 @@ export function NovoBaasForm() {
       if (upErr) return setErro("Não foi possível enviar o PDF. Tente novamente.");
       const r = await enviarContratoBaaS({
         cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"), num_conta: v("num_conta"), observacao: v("observacao"),
-        anexo_path: prep.path, inicio_cobranca: v("inicio_cobranca"), master, sub, taxa_abertura: v("taxa_abertura"),
+        anexo_path: prep.path, inicio_cobranca: v("inicio_cobranca"), master, sub, taxa_abertura: v("taxa_abertura"), taxas,
         pagamento: { tipo: tipoPg, destino },
         tem_introducer: temIntro, introducer_nome: v("introducer_nome"), introducer_cnpj: v("introducer_cnpj"), repasses, parcelas,
       });
@@ -72,9 +115,10 @@ export function NovoBaasForm() {
     });
   }
 
+  const totalSetup = parcelas.reduce((s, p) => s + (Number(p.valor) || 0), 0);
   if (codigo)
     return (
-      <div className="text-sm text-ps-ink space-y-3">
+      <div className="max-w-2xl bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-6 text-sm text-ps-ink space-y-3">
         <p className="font-medium">Enviado. O financeiro vai conferir e cadastrar no Faturamento.</p>
         {contaPix && (
           <div className="rounded-ps-sm border border-ps-navy/10 p-3 space-y-1">
@@ -85,12 +129,13 @@ export function NovoBaasForm() {
           </div>
         )}
         <p className="text-ps-muted">Código do contrato: {codigo}</p>
-        <button className={link} onClick={() => { setCodigo(null); setContaPix(null); setArquivo(null); setParcelas([{ valor: "", vencimento: "" }]); setMaster([vazia()]); setSub([vazia()]); setTemIntro(false); setRepasses([{ produto: "", perc: "" }]); }}>Enviar outro contrato</button>
+        <button className={link} onClick={() => { setCodigo(null); setContaPix(null); setArquivo(null); setParcelas([{ valor: "", vencimento: "" }]); setMaster([vazia()]); setSub([vazia()]); setTemIntro(false); setRepasses([{ produto: "", perc: "" }]); setTaxas({ pix_in: taxaVazia(), pix_out: taxaVazia(), ted: taxaVazia() }); setInicio(""); }}>Enviar outro contrato</button>
       </div>
     );
 
   return (
-    <form onSubmit={enviar} className="space-y-6">
+    <div className="grid xl:grid-cols-[minmax(0,1fr)_26rem] gap-6 items-start">
+    <form onSubmit={enviar} className="space-y-6 bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-6">
       <div className="space-y-3">
         <h2 className={secao}>Cliente</h2>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -99,7 +144,7 @@ export function NovoBaasForm() {
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className={rotulo}>Nº da conta a debitar{tipoPg === "pix" ? " (cliente sem conta)" : ""}</label><input name="num_conta" className={campo} disabled={tipoPg === "pix"} /></div>
-          <div><label className={rotulo}>Início da cobrança (mês 1)</label><input name="inicio_cobranca" type="month" required className={campo} /></div>
+          <div><label className={rotulo}>Início da cobrança (mês 1)</label><input name="inicio_cobranca" type="month" required className={campo} value={inicio} onChange={(e) => setInicio(e.target.value)} /></div>
         </div>
         <div>
           <label className={rotulo}>Contrato assinado (PDF, até 15 MB)</label>
@@ -147,6 +192,14 @@ export function NovoBaasForm() {
       </div>
 
       <div className="space-y-3">
+        <h2 className={secao}>Taxas por transação</h2>
+        <p className="text-xs text-ps-muted">Quanto vamos cobrar do cliente por Pix e TED. Se o valor estiver zerado, diga se é isenção, se será cobrado depois ou se já foi cobrado — assim o financeiro não fatura duas vezes. Onboarding e TEF seguem a cobrança do dia a dia.</p>
+        {(Object.keys(TAXAS_ROTULO) as (keyof Taxas)[]).map((k) => (
+          <CampoTaxa key={k} rotuloTxt={TAXAS_ROTULO[k]} t={taxas[k]} onChange={(t) => setTaxas({ ...taxas, [k]: t })} />
+        ))}
+      </div>
+
+      <div className="space-y-3">
         <h2 className={secao}>Introducer</h2>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2"><input type="radio" checked={!temIntro} onChange={() => setTemIntro(false)} /> Não tem</label>
@@ -179,5 +232,25 @@ export function NovoBaasForm() {
       {erro && <p className="text-sm text-red-600">{erro}</p>}
       <button disabled={pendente} className="rounded-full bg-ps-navy text-white px-5 py-2 text-sm disabled:opacity-60">{pendente ? "Enviando…" : "Enviar para o financeiro"}</button>
     </form>
+
+    <aside className="space-y-4 bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-5 xl:sticky xl:top-4">
+      <h2 className={secao}>Resumo do contrato</h2>
+      <div className="text-sm space-y-0.5">
+        <p className="text-xs text-ps-muted">Setup</p>
+        <p className="tabular-nums">{brl(totalSetup)} em {parcelas.length} parcela(s)</p>
+      </div>
+      <Calendario titulo="Mensalidade — conta Master" inicio={inicio} faixas={master} />
+      <Calendario titulo="Mensalidade — por subconta" inicio={inicio} faixas={sub} />
+      <div className="space-y-1">
+        <p className="text-xs text-ps-muted">Taxas por transação</p>
+        {(Object.keys(TAXAS_ROTULO) as (keyof Taxas)[]).map((k) => {
+          const t = taxas[k];
+          const extra = t.trat === "depois" && t.mes ? " (a partir de " + rotuloMes(t.mes) + ")" : "";
+          return <p key={k} className="text-xs"><span className="text-ps-ink">{TAXAS_ROTULO[k].split(" (")[0]}:</span> {t.valor === "" ? "—" : brl(Number(t.valor) || 0)} · <span className={t.trat === "cobrar" ? "text-ps-ink" : "text-amber-700"}>{TRATAMENTOS[t.trat] + extra}</span></p>;
+        })}
+      </div>
+      {temIntro && <p className="text-xs"><span className="text-ps-muted">Introducer:</span> {repasses.filter((r) => r.produto && r.perc).map((r) => r.perc + "% " + PRODUTOS_REPASSE[r.produto]).join(", ") || "—"}</p>}
+    </aside>
+    </div>
   );
 }

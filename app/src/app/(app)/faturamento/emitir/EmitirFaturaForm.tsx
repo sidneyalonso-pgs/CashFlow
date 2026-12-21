@@ -162,8 +162,8 @@ export function EmitirFaturaForm({
     { descricao: "Criação de subconta PJ", qtd: cSubPj, valUnit: Number(cfg.sub_pj ?? 0) },
     { descricao: "Manutenção de subconta", qtd: cSubAtivas, valUnit: Number(cfg.manut_sub ?? 0) },
     { descricao: "Criação de conta PA – PF", qtd: cPaPf, valUnit: Number(cfg.conta_pa_pf ?? 0) },
-    { descricao: "PIX IN", qtd: pixInTot, qtdCob: pixInCob, valUnit: Number(cfg.pix ?? 0) },
-    { descricao: "PIX OUT", qtd: pixOutTot, qtdCob: pixOutCob, valUnit: Number(cfg.pix ?? 0) },
+    { descricao: "PIX IN", qtd: pixInTot, qtdCob: pixInCob, valUnit: Number(cfg.pix_in ?? cfg.pix ?? 0) },
+    { descricao: "PIX OUT", qtd: pixOutTot, qtdCob: pixOutCob, valUnit: Number(cfg.pix_out ?? cfg.pix ?? 0) },
     { descricao: "TED IN", qtd: cTedIn, valUnit: Number(cfg.ted ?? 0) },
     { descricao: "TED OUT", qtd: cTedOut, valUnit: Number(cfg.ted ?? 0) },
   ].map(({ qtdCob, ...i }: { descricao: string; qtd: number; qtdCob?: number; valUnit: number }) => ({ ...i, qtdCobrada: qtdCob ?? i.qtd, total: round2(i.qtd * i.valUnit), totalCobrado: round2((qtdCob ?? i.qtd) * i.valUnit) })) : [];

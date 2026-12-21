@@ -49,17 +49,20 @@ export async function confirmarContrato(contrato: string) {
       avisoCliente = `Cliente já existia no Faturamento (${ja.razao}); cadastro mantido sem alterações.`;
     } else {
       const primeira = (l: any[] | undefined) => Number(l?.[0]?.valor ?? 0);
+      // só entra no faturamento a taxa marcada "cobrar"; isento / cobrar depois / já cobrado ficam em 0 (sem cobrar duas vezes) e o acordo fica em taxas_contrato
+      const taxaAgora = (t: any) => (t && t.trat === "cobrar" ? Number(t.valor ?? 0) : 0);
+      const pixIn = taxaAgora(dados.taxas?.pix_in), pixOut = taxaAgora(dados.taxas?.pix_out), tedVal = taxaAgora(dados.taxas?.ted);
       const { data: novo, error: eCli } = await supabase.from("billing_clients").insert({
         razao: h.cliente_nome, cnpj: h.cliente_cnpj, num_conta: h.num_conta, conta: h.num_conta, agencia: "0001",
         contrato: true, modelo: "combo", status: "ativo", frequencia: "mensal",
         introducer_nome: dados.introducer?.nome ?? null, introducer_cnpj: dados.introducer?.cnpj || null,
         faixas_mens: {
           master: primeira(dados.master), manut_sub: primeira(dados.sub), sub_pj: Number(dados.taxa_abertura ?? 0),
-          conta_pa_pf: 0, pix: 0, ted: 0, dia_venc: 10, repasse_perc: 0, parceiro: dados.introducer?.nome ?? "",
+          conta_pa_pf: 0, pix: pixIn, pix_in: pixIn, pix_out: pixOut, ted: tedVal, taxas_contrato: dados.taxas ?? null, dia_venc: 10, repasse_perc: 0, parceiro: dados.introducer?.nome ?? "",
           inicio_cobranca: dados.inicio_cobranca, mens_master_faixas: dados.master, mens_sub_faixas: dados.sub,
           repasses_produto: dados.introducer?.repasses ?? [],
         },
-        notes: `Cadastrado automaticamente do contrato ${h.contrato_codigo} (comercial: ${h.comercial}). PIX/TED a definir.`,
+        notes: `Cadastrado automaticamente do contrato ${h.contrato_codigo} (comercial: ${h.comercial}). ${dados.taxas ? "Taxas Pix/TED vieram do contrato (ver faixas_mens.taxas_contrato)." : "PIX/TED a definir."}`,
       }).select("id").single();
       if (eCli || !novo) return { error: "Falha ao cadastrar o cliente no Faturamento: " + (eCli?.message ?? "") };
       clienteId = novo.id;

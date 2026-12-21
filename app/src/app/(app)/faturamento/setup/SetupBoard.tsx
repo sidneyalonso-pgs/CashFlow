@@ -104,6 +104,7 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
   );
 }
 
+const TRAT: Record<string, string> = { cobrar: "cobrar", isento: "isento", depois: "cobrar depois", ja_cobrado: "já cobrado" };
 const PROD: Record<string, string> = { mensalidade_master: "mensalidade Master", mensalidade_sub: "mensalidade subcontas", taxa_abertura: "taxa de abertura", pix_ted: "PIX e TED" };
 function Resumo({ d }: { d?: any }) {
   if (!d) return null;
@@ -115,6 +116,7 @@ function Resumo({ d }: { d?: any }) {
       <p>Mensalidade Master: {fx(d.master)}</p>
       <p>Mensalidade subcontas: {fx(d.sub)}</p>
       <p>Taxa de abertura: {brl(d.taxa_abertura ?? 0)}</p>
+      {d.taxas && <p>Taxas por transação: {([["pix_in", "Pix entrada"], ["pix_out", "Pix saída"], ["ted", "TED"]] as const).map(([k, l]) => { const t = d.taxas[k]; return t ? l + " " + brl(t.valor) + " (" + (TRAT[t.trat] ?? t.trat) + (t.mes ? " a partir de " + t.mes.split("-").reverse().join("/") : "") + ")" : null; }).filter(Boolean).join(" · ")}</p>}
       <p>Introducer: {d.introducer ? `${d.introducer.nome} — ${d.introducer.repasses.map((r: any) => `${r.perc}% ${PROD[r.produto] ?? r.produto}`).join(", ")}` : "não"}</p>
     </div>
   );
