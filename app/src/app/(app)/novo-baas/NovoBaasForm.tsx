@@ -158,7 +158,8 @@ function CampoTaxa({ rotuloTxt, t, onChange }: { rotuloTxt: string; t: Taxa; onC
   );
 }
 
-export function NovoBaasForm({ tipo = "baas" }: { tipo?: "baas" | "setup" }) {
+export function NovoBaasForm() {
+  const [tipo, setTipo] = useState<"baas" | "setup">("baas");
   const ehBaas = tipo === "baas";
   const [taxas, setTaxas] = useState<Taxas>({ pix_in: taxaVazia(), pix_out: taxaVazia(), ted: taxaVazia() });
   const [inicio, setInicio] = useState("");
@@ -222,6 +223,16 @@ export function NovoBaasForm({ tipo = "baas" }: { tipo?: "baas" | "setup" }) {
   return (
     <div className="grid xl:grid-cols-[minmax(0,1fr)_26rem] gap-6 items-start">
     <form onSubmit={enviar} className="space-y-6 bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-6">
+      <div className="space-y-2">
+        <h2 className={secao}>Tipo de solicitação</h2>
+        <div className="inline-flex rounded-full border border-ps-navy/15 p-0.5 text-sm" role="radiogroup" aria-label="Tipo de solicitação">
+          {([["baas", "Contrato BaaS"], ["setup", "Setup (cliente fora do BaaS)"]] as const).map(([k, l]) => (
+            <button type="button" key={k} role="radio" aria-checked={tipo === k} onClick={() => setTipo(k)}
+              className={"rounded-full px-4 py-1.5 " + (tipo === k ? "bg-ps-navy text-white" : "text-ps-muted hover:text-ps-ink")}>{l}</button>
+          ))}
+        </div>
+        <p className="text-xs text-ps-muted">{ehBaas ? "Contrato BaaS: setup, mensalidades, taxas e introducer." : "Setup avulso: só a cobrança do setup (e taxas/introducer), sem mensalidade."}</p>
+      </div>
       <div className="space-y-3">
         <h2 className={secao}>Cliente</h2>
         <div className="grid sm:grid-cols-2 gap-4">
