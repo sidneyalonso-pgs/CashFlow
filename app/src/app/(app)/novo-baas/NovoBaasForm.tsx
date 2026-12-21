@@ -11,26 +11,111 @@ const secao = "text-sm font-semibold text-ps-ink";
 const link = "text-sm text-ps-navy underline";
 const vazia = (): FaixaMes => ({ de: "", ate: "", valor: "" });
 
-function Faixas({ faixas, onChange }: { faixas: FaixaMes[]; onChange: (f: FaixaMes[]) => void }) {
-  const set = (i: number, k: keyof FaixaMes, v: string) => onChange(faixas.map((f, j) => (j === i ? { ...f, [k]: v } : f)));
+const NMESES = 24;
+const MESES_ABR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const ymDoMes = (inicio: string, n: number) => { const [y, m] = inicio.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + (n - 1), 1)); return MESES_ABR[d.getUTCMonth()] + "/" + String(d.getUTCFullYear()).slice(2); };
+
+/** Refaz as faixas (de/até/valor) a partir de um mapa mês→valor, juntando meses vizinhos de mesmo valor. */
+function compactar(mapa: (number | null)[], abertoDe: number | null, abertoValor: number): FaixaMes[] {
+  const out: FaixaMes[] = [];
+  let i = 0;
+  while (i < NMESES) {
+    const n = i + 1;
+    if (abertoDe !== null && n >= abertoDe) break;
+    const v = mapa[i];
+    if (v === null) { i++; continue; }
+    let j = i;
+    while (j + 1 < NMESES && mapa[j + 1] === v && (abertoDe === null || j + 2 < abertoDe)) j++;
+    out.push({ de: String(n), ate: String(j + 1), valor: String(v) });
+    i = j + 1;
+  }
+  if (abertoDe !== null) out.push({ de: String(abertoDe), ate: "", valor: String(abertoValor) });
+  return out;
+}
+
+/** Seletor em calendário: o comercial clica no primeiro e no último mês do período e informa o valor. */
+function CalendarioFaixas({ inicio, faixas, onChange }: { inicio: string; faixas: FaixaMes[]; onChange: (f: FaixaMes[]) => void }) {
+  const [a, setA] = useState<number | null>(null);
+  const [b, setB] = useState<number | null>(null);
+  const [valor, setValor] = useState("");
+  const [diante, setDiante] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  if (!/^\d{4}-\d{2}$/.test(inicio)) return <p className="text-xs text-ps-muted">Escolha primeiro o início da cobrança (mês 1) para abrir o calendário.</p>;
+
+  const reais = faixas.filter((f) => f.de !== "" && f.valor !== "");
+  const aberta = reais.find((f) => f.ate === "");
+  const mapa: (number | null)[] = Array.from({ length: NMESES }, () => null);
+  for (const f of reais) if (f.ate !== "") for (let n = Number(f.de); n <= Math.min(Number(f.ate), NMESES); n++) mapa[n - 1] = Number(f.valor);
+  const valorDo = (n: number) => (aberta && n >= Number(aberta.de) ? Number(aberta.valor) : mapa[n - 1]);
+  const lo = a === null ? null : Math.min(a, b ?? a), hi = a === null ? null : Math.max(a, b ?? a);
+  const clicar = (n: number) => {
+    setAviso(null);
+    if (a === null || b !== null) { setA(n); setB(null); }
+    else setB(n);
+  };
+  const limpar = () => { setA(null); setB(null); setValor(""); setDiante(false); setAviso(null); };
+  const aplicar = () => {
+    const v = Number(String(valor).replace(",", "."));
+    if (lo === null || hi === null) return setAviso("Clique no primeiro mês do período.");
+    if (!Number.isFinite(v) || v < 0 || valor === "") return setAviso("Informe o valor da mensalidade.");
+    const novoMapa = [...mapa];
+    let abertoDe = aberta ? Number(aberta.de) : null, abertoValor = aberta ? Number(aberta.valor) : 0;
+    if (diante) {
+      for (let n = lo; n <= NMESES; n++) novoMapa[n - 1] = null;
+      abertoDe = lo; abertoValor = v;
+    } else {
+      for (let n = lo; n <= hi; n++) novoMapa[n - 1] = v;
+      // o período novo corta a faixa "em diante" que o cobria: ela passa a valer só depois dele
+      if (abertoDe !== null && hi >= abertoDe) { for (let n = hi + 1; n <= NMESES; n++) if (novoMapa[n - 1] === null) novoMapa[n - 1] = abertoValor; abertoDe = null; }
+    }
+    onChange(compactar(novoMapa, abertoDe, abertoValor));
+    limpar();
+  };
+
   return (
     <div className="space-y-2">
-      {faixas.map((f, i) => (
-        <div key={i} className="flex flex-wrap gap-2 items-center text-sm">
-          <span className="text-ps-muted">Do mês</span>
-          <input type="number" min="1" className={campo + " !w-20"} value={f.de} onChange={(e) => set(i, "de", e.target.value)} />
-          <span className="text-ps-muted">ao mês</span>
-          <input type="number" min="1" className={campo + " !w-20"} placeholder="em diante" value={f.ate} onChange={(e) => set(i, "ate", e.target.value)} />
-          <span className="text-ps-muted">R$</span>
-          <input type="number" step="0.01" min="0" className={campo + " !w-28"} value={f.valor} onChange={(e) => set(i, "valor", e.target.value)} />
-          {faixas.length > 1 && <button type="button" className="text-xs text-ps-muted" onClick={() => onChange(faixas.filter((_, j) => j !== i))}>remover</button>}
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
+        {Array.from({ length: NMESES }, (_, i) => i + 1).map((n) => {
+          const v = valorDo(n);
+          const sel = lo !== null && hi !== null && n >= lo && n <= hi;
+          return (
+            <button type="button" key={n} onClick={() => clicar(n)}
+              className={"rounded-ps-sm border px-1.5 py-1.5 text-center transition-colors " + (sel ? "border-ps-navy bg-ps-navy text-white" : v !== null ? "border-ps-navy/25 bg-ps-bg-2 text-ps-ink hover:border-ps-navy/50" : "border-ps-navy/10 text-ps-muted hover:border-ps-navy/40")}>
+              <div className="text-[11px] font-medium">{ymDoMes(inicio, n)}</div>
+              <div className={"text-[10px] " + (sel ? "text-white/80" : "text-ps-muted")}>mês {n}</div>
+              <div className="text-[11px] tabular-nums">{v === null ? "—" : brlC(v)}</div>
+            </button>
+          );
+        })}
+      </div>
+      {lo === null ? (
+        <p className="text-xs text-ps-muted">Clique no primeiro e no último mês do período para definir o valor. Meses sem valor ficam sem cobrança.</p>
+      ) : (
+        <div className="flex flex-wrap items-end gap-2 rounded-ps-sm border border-ps-navy/15 p-2">
+          <p className="text-xs text-ps-ink self-center">
+            {b === null ? "Início: " + ymDoMes(inicio, lo) + " — clique no último mês (ou marque “em diante”)" : "Período: " + ymDoMes(inicio, lo) + " a " + ymDoMes(inicio, hi!) + " (" + (hi! - lo + 1) + " meses)"}
+          </p>
+          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={diante} onChange={(e) => setDiante(e.target.checked)} /> em diante</label>
+          <div><label className={rotulo}>Valor mensal (R$)</label><input type="number" step="0.01" min="0" className={campo + " !w-32"} value={valor} onChange={(e) => setValor(e.target.value)} /></div>
+          <button type="button" className="rounded-full bg-ps-navy text-white px-3 py-1.5 text-xs" onClick={aplicar}>Aplicar ao período</button>
+          <button type="button" className="text-xs text-ps-muted" onClick={limpar}>cancelar</button>
         </div>
-      ))}
-      <button type="button" className={link} onClick={() => onChange([...faixas, vazia()])}>+ Adicionar faixa</button>
-      <p className="text-xs text-ps-muted">Deixe "ao mês" em branco na última faixa para valer daí em diante. Mês 1 é o mês de início da cobrança.</p>
+      )}
+      {aviso && <p className="text-xs text-red-600">{aviso}</p>}
+      {reais.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {reais.map((f, i) => (
+            <span key={i} className="inline-flex items-center gap-1 rounded-full border border-ps-navy/20 px-2 py-0.5 text-xs">
+              {ymDoMes(inicio, Number(f.de))}{f.ate === "" ? " em diante" : " a " + ymDoMes(inicio, Number(f.ate))}: {brlC(Number(f.valor))}
+              <button type="button" aria-label="remover período" className="text-ps-muted" onClick={() => onChange(reais.filter((_, j) => j !== i))}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
+const brlC = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -73,7 +158,8 @@ function CampoTaxa({ rotuloTxt, t, onChange }: { rotuloTxt: string; t: Taxa; onC
   );
 }
 
-export function NovoBaasForm() {
+export function NovoBaasForm({ tipo = "baas" }: { tipo?: "baas" | "setup" }) {
+  const ehBaas = tipo === "baas";
   const [taxas, setTaxas] = useState<Taxas>({ pix_in: taxaVazia(), pix_out: taxaVazia(), ted: taxaVazia() });
   const [inicio, setInicio] = useState("");
   const [parcelas, setParcelas] = useState([{ valor: "", vencimento: "" }]);
@@ -105,8 +191,8 @@ export function NovoBaasForm() {
       const { error: upErr } = await createClient().storage.from("contratos-baas").uploadToSignedUrl(prep.path, prep.token, arquivo, { contentType: "application/pdf" });
       if (upErr) return setErro("Não foi possível enviar o PDF. Tente novamente.");
       const r = await enviarContratoBaaS({
-        cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"), num_conta: v("num_conta"), observacao: v("observacao"),
-        anexo_path: prep.path, inicio_cobranca: v("inicio_cobranca"), master, sub, taxa_abertura: v("taxa_abertura"), taxas,
+        tipo, cliente_nome: v("cliente_nome"), cliente_cnpj: v("cliente_cnpj"), num_conta: v("num_conta"), observacao: v("observacao"),
+        anexo_path: prep.path, inicio_cobranca: ehBaas ? v("inicio_cobranca") : "", master, sub, taxa_abertura: v("taxa_abertura"), taxas,
         pagamento: { tipo: tipoPg, destino },
         tem_introducer: temIntro, introducer_nome: v("introducer_nome"), introducer_cnpj: v("introducer_cnpj"), repasses, parcelas,
       });
@@ -144,7 +230,7 @@ export function NovoBaasForm() {
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className={rotulo}>Nº da conta a debitar{tipoPg === "pix" ? " (cliente sem conta)" : ""}</label><input name="num_conta" className={campo} disabled={tipoPg === "pix"} /></div>
-          <div><label className={rotulo}>Início da cobrança (mês 1)</label><input name="inicio_cobranca" type="month" required className={campo} value={inicio} onChange={(e) => setInicio(e.target.value)} /></div>
+          {ehBaas ? <div><label className={rotulo}>Início da cobrança (mês 1)</label><input name="inicio_cobranca" type="month" required className={campo} value={inicio} onChange={(e) => setInicio(e.target.value)} /></div> : <div />}
         </div>
         <div>
           <label className={rotulo}>Contrato assinado (PDF, até 15 MB)</label>
@@ -184,12 +270,13 @@ export function NovoBaasForm() {
         {parcelas.length < 24 && <button type="button" className={link} onClick={() => setParcelas([...parcelas, { valor: "", vencimento: "" }])}>+ Adicionar parcela</button>}
       </div>
 
-      <div className="space-y-3">
-        <h2 className={secao}>Mensalidades</h2>
-        <div><label className={rotulo}>Conta Master</label><Faixas faixas={master} onChange={setMaster} /></div>
-        <div><label className={rotulo}>Subcontas (por subconta)</label><Faixas faixas={sub} onChange={setSub} /></div>
-        <div className="max-w-xs"><label className={rotulo}>Taxa de abertura de conta (R$)</label><input name="taxa_abertura" type="number" step="0.01" min="0" className={campo} /></div>
-      </div>
+      {ehBaas && (
+        <div className="space-y-4">
+          <h2 className={secao}>Mensalidades</h2>
+          <div><label className={rotulo}>Conta Master</label><CalendarioFaixas inicio={inicio} faixas={master} onChange={setMaster} /></div>
+          <div><label className={rotulo}>Subcontas (valor por subconta)</label><CalendarioFaixas inicio={inicio} faixas={sub} onChange={setSub} /></div>
+        </div>
+      )}
 
       <div className="space-y-3">
         <h2 className={secao}>Taxas por transação</h2>
@@ -234,13 +321,13 @@ export function NovoBaasForm() {
     </form>
 
     <aside className="space-y-4 bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-5 xl:sticky xl:top-4">
-      <h2 className={secao}>Resumo do contrato</h2>
+      <h2 className={secao}>{ehBaas ? "Resumo do contrato" : "Resumo da solicitação"}</h2>
       <div className="text-sm space-y-0.5">
         <p className="text-xs text-ps-muted">Setup</p>
         <p className="tabular-nums">{brl(totalSetup)} em {parcelas.length} parcela(s)</p>
       </div>
-      <Calendario titulo="Mensalidade — conta Master" inicio={inicio} faixas={master} />
-      <Calendario titulo="Mensalidade — por subconta" inicio={inicio} faixas={sub} />
+      {ehBaas && <Calendario titulo="Mensalidade — conta Master" inicio={inicio} faixas={master} />}
+      {ehBaas && <Calendario titulo="Mensalidade — por subconta" inicio={inicio} faixas={sub} />}
       <div className="space-y-1">
         <p className="text-xs text-ps-muted">Taxas por transação</p>
         {(Object.keys(TAXAS_ROTULO) as (keyof Taxas)[]).map((k) => {

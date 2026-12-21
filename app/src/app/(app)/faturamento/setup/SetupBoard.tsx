@@ -38,7 +38,7 @@ export function SetupBoard({ parcelas, anexos, comprovantes, contas, hoje }: { p
               <div key={c} className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-4">
                 <div className="flex flex-wrap justify-between gap-2">
                   <div>
-                    <p className="font-medium text-ps-ink">{h.cliente_nome} <span className="text-xs text-ps-muted">· {c}</span></p>
+                    <p className="font-medium text-ps-ink">{h.cliente_nome} <span className={"rounded-full px-2 py-0.5 text-[10px] font-medium mr-1 " + (h.contrato_dados?.tipo === "setup" ? "bg-amber-100 text-amber-800" : "bg-ps-navy/10 text-ps-navy")}>{h.contrato_dados?.tipo === "setup" ? "Setup (fora do BaaS)" : "Contrato BaaS"}</span><span className="text-xs text-ps-muted">· {c}</span></p>
                     <p className="text-xs text-ps-muted">Comercial: {h.comercial}{h.num_conta ? ` · Conta ${h.num_conta}` : ""}</p>
                     {h.observacao && <p className="text-xs text-ps-muted mt-1">{h.observacao}</p>}
                     {anexos[c] && <a href={anexos[c]} target="_blank" rel="noopener noreferrer" className="text-xs text-ps-navy underline">Abrir contrato (PDF)</a>}
@@ -112,10 +112,12 @@ function Resumo({ d }: { d?: any }) {
   return (
     <div className="mt-2 text-xs text-ps-muted space-y-0.5">
       <p>Setup: {d.pagamento?.tipo === "pix" ? `cliente sem conta, vai pagar via Pix em ${d.pagamento.destino_rotulo ?? "conta da PagSmile"} (comprovante será anexado pelo comercial depois)` : "débito na conta do cliente"}</p>
-      <p>Início da cobrança: {String(d.inicio_cobranca).split("-").reverse().join("/")}</p>
-      <p>Mensalidade Master: {fx(d.master)}</p>
-      <p>Mensalidade subcontas: {fx(d.sub)}</p>
-      <p>Taxa de abertura: {brl(d.taxa_abertura ?? 0)}</p>
+      {d.tipo !== "setup" && <>
+        <p>Início da cobrança: {String(d.inicio_cobranca).split("-").reverse().join("/")}</p>
+        <p>Mensalidade Master: {fx(d.master)}</p>
+        <p>Mensalidade subcontas: {fx(d.sub)}</p>
+        {Number(d.taxa_abertura ?? 0) > 0 && <p>Taxa de abertura: {brl(d.taxa_abertura)}</p>}
+      </>}
       {d.taxas && <p>Taxas por transação: {([["pix_in", "Pix entrada"], ["pix_out", "Pix saída"], ["ted", "TED"]] as const).map(([k, l]) => { const t = d.taxas[k]; return t ? l + " " + brl(t.valor) + " (" + (TRAT[t.trat] ?? t.trat) + (t.mes ? " a partir de " + t.mes.split("-").reverse().join("/") : "") + ")" : null; }).filter(Boolean).join(" · ")}</p>}
       <p>Introducer: {d.introducer ? `${d.introducer.nome} — ${d.introducer.repasses.map((r: any) => `${r.perc}% ${PROD[r.produto] ?? r.produto}`).join(", ")}` : "não"}</p>
     </div>

@@ -104,6 +104,7 @@ export const NAV: NavGroup[] = [
           { id: "faturamento-tarifas", label: "Tarifas", href: "/faturamento/tarifas", keywords: ["tarifa", "preco", "taxa"] },
           { id: "faturamento-demonstrativos", label: "Demonstrativos", href: "/faturamento/faturas", keywords: ["fatura", "demonstrativo", "emitir"], alias: ["/faturamento/emitir", "/faturamento/relatorio"] },
           { id: "faturamento-novo-baas", label: "Novo contrato BaaS", href: "/novo-baas", keywords: ["contrato", "baas", "setup", "novo"], escrita: true },
+          { id: "faturamento-novo-setup", label: "Solicitação de setup", href: "/novo-setup", keywords: ["setup", "solicitação", "parcelas", "cliente"], escrita: true },
           { id: "faturamento-meus-contratos", label: "Meus contratos", href: "/novo-baas/meus", keywords: ["contrato", "baas"] },
           { id: "faturamento-setup", label: "Débitos de setup", href: "/faturamento/setup", keywords: ["setup", "debito"] },
           { id: "faturamento-saldos", label: "Remuneração de saldos", href: "/faturamento/saldos", keywords: ["saldo", "remuneracao", "rendimento"] },
@@ -169,7 +170,7 @@ export const ACOES: NavAction[] = [
 /** Perfis que só enxergam um pedaço do sistema — mesmas listas do middleware. */
 const SOMENTE: Record<string, string[]> = {
   diretoria: ["/", "/configuracoes/senha", "/configuracoes/2fa"],
-  comercial: ["/novo-baas", "/novo-baas/meus", "/configuracoes/senha", "/configuracoes/2fa"],
+  comercial: ["/novo-baas", "/novo-setup", "/novo-baas/meus", "/configuracoes/senha", "/configuracoes/2fa"],
   piloto: ["/operacoes/central-piloto", "/configuracoes/senha", "/configuracoes/2fa"],
 };
 /** Perfis de consulta: não recebem atalhos de escrita no menu nem na paleta. */

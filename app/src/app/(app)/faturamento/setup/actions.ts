@@ -42,7 +42,9 @@ export async function confirmarContrato(contrato: string) {
   const dados: any = h.contrato_dados;
   let clienteId: string | null = null;
   let avisoCliente = "";
-  if (dados && h.cliente_cnpj) {
+  // cliente fora do BaaS (só setup): não cria cadastro de faturamento transacional automaticamente
+  if (dados?.tipo === "setup") avisoCliente = "Solicitação de setup (cliente fora do BaaS): nenhum cadastro foi criado no Faturamento.";
+  else if (dados && h.cliente_cnpj) {
     const { data: ja } = await supabase.from("billing_clients").select("id, razao").eq("cnpj", h.cliente_cnpj).maybeSingle();
     if (ja) {
       clienteId = ja.id;
@@ -90,7 +92,7 @@ export async function confirmarContrato(contrato: string) {
     if (e2) return { error: e2.message };
   }
   const total = parcelas.reduce((s, p) => s + Number(p.valor), 0);
-  await avisarSlack(`:white_check_mark: *BaaS conferido e provisionado* — ${parcelas[0].cliente_nome}: ${brl(total)} em ${parcelas.length} parcela(s). Débitos na fila de Setup. ${avisoCliente}`);
+  await avisarSlack(`:white_check_mark: *${dados?.tipo === "setup" ? "Setup (fora do BaaS)" : "BaaS"} conferido e provisionado* — ${parcelas[0].cliente_nome}: ${brl(total)} em ${parcelas.length} parcela(s). Débitos na fila de Setup. ${avisoCliente}`);
   atualizar();
   revalidatePath("/faturamento/clientes");
   return { error: null, aviso: avisoCliente };

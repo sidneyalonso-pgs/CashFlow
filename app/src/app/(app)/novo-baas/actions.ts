@@ -54,6 +54,8 @@ function faixasValidas(label: string, faixas: FaixaMes[]): { error?: string; ok?
  * "aguardando conferência" — sem efeito financeiro nem cadastro no Faturamento até o financeiro confirmar.
  */
 export async function enviarContratoBaaS(input: {
+  /** "baas" = contrato BaaS (com mensalidade); "setup" = cliente fora do BaaS, só cobrança de setup. */
+  tipo?: "baas" | "setup";
   cliente_nome: string; cliente_cnpj: string; num_conta: string; observacao: string;
   anexo_path: string;
   inicio_cobranca: string; // YYYY-MM
@@ -73,13 +75,17 @@ export async function enviarContratoBaaS(input: {
     if (!/^[0-9a-f-]{36}$/.test(pg.destino)) return { error: "Informe para qual conta da PagSmile o cliente fará o Pix." };
   } else if (!input.num_conta.trim()) return { error: "Informe o nº da conta a debitar, ou marque que o cliente não tem conta cadastrada." };
   if (!input.anexo_path || !/^\d{4}-\d{2}\/[0-9a-f-]{36}\.pdf$/.test(input.anexo_path)) return { error: "Anexe o PDF do contrato." };
-  if (!/^\d{4}-\d{2}$/.test(input.inicio_cobranca)) return { error: "Informe o mês de início da cobrança." };
-
-  const m = faixasValidas("Mensalidade da conta Master", input.master);
-  if (m.error) return { error: m.error };
-  const s = faixasValidas("Mensalidade das subcontas", input.sub);
-  if (s.error) return { error: s.error };
-  if (!m.ok!.length) return { error: "Informe ao menos uma faixa da mensalidade da conta Master." };
+  const tipo = input.tipo === "setup" ? "setup" : "baas";
+  let m: ReturnType<typeof faixasValidas> = { ok: [] };
+  let s: ReturnType<typeof faixasValidas> = { ok: [] };
+  if (tipo === "baas") {
+    if (!/^\d{4}-\d{2}$/.test(input.inicio_cobranca)) return { error: "Informe o mês de início da cobrança." };
+    m = faixasValidas("Mensalidade da conta Master", input.master);
+    if (m.error) return { error: m.error };
+    s = faixasValidas("Mensalidade das subcontas", input.sub);
+    if (s.error) return { error: s.error };
+    if (!m.ok!.length) return { error: "Informe ao menos um período da mensalidade da conta Master." };
+  }
   const taxa = input.taxa_abertura === "" ? 0 : Number(String(input.taxa_abertura).replace(",", "."));
   if (!Number.isFinite(taxa) || taxa < 0) return { error: "Taxa de abertura inválida." };
 
@@ -131,7 +137,7 @@ export async function enviarContratoBaaS(input: {
   const { count } = await supabase.from("setup_parcelas").select("id", { count: "exact", head: true }).gte("created_at", desde);
   if ((count ?? 0) + parcelas.length > LIMITE_PARCELAS_POR_HORA) return { error: "Muitos envios em pouco tempo. Tente novamente em alguns minutos." };
 
-  const contratoDados = { pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo } : { tipo: "conta" }, inicio_cobranca: input.inicio_cobranca, master: m.ok, sub: s.ok, taxa_abertura: taxa, taxas: taxasOk, introducer };
+  const contratoDados = { tipo, pagamento: pg.tipo === "pix" ? { tipo: "pix", destino: pg.destino, destino_rotulo: destinoRotulo } : { tipo: "conta" }, inicio_cobranca: tipo === "baas" ? input.inicio_cobranca : null, master: m.ok, sub: s.ok, taxa_abertura: taxa, taxas: taxasOk, introducer };
   const codigo = `BAAS-${hoje.replace(/-/g, "")}-${randomUUID().slice(0, 4).toUpperCase()}`;
   const { error } = await supabase.from("setup_parcelas").insert(
     parcelas.map((p) => ({
@@ -147,7 +153,7 @@ export async function enviarContratoBaaS(input: {
 
   const total = parcelas.reduce((s, p) => s + p.valor, 0);
   await avisarSlack(
-    `:inbox_tray: *Novo BaaS aguardando conferência* — ${cliente}\n` +
+    (tipo === "setup" ? `:package: *Nova solicitação de SETUP (cliente fora do BaaS) aguardando conferência* — ${cliente}\n` : `:inbox_tray: *Novo contrato BaaS aguardando conferência* — ${cliente}\n`) +
       `Setup ${brl(total)} em ${parcelas.length} parcela(s): ` + parcelas.map((p) => `${brl(p.valor)} em ${dataBR(p.vencimento)}`).join(" · ") +
       `\nPagamento: ${pg.tipo === "pix" ? "Pix na " + destinoRotulo : "débito em conta"} · Introducer: ${introducer ? introducer.nome : "não"} · Comercial: ${autor.nome} · Contrato ${codigo}`
   );
