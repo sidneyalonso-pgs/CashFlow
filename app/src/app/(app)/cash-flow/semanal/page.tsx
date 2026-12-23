@@ -6,6 +6,7 @@ import { montaFluxoSemanal, type LinhaSemanal } from "@/lib/calculations/fluxoSe
 import { hojeBR } from "@/lib/calculations/centralPiloto";
 import { formatBRL } from "@/lib/calculations/money";
 import { DATA_CORTE } from "@/lib/corte";
+import { BotaoPowerPoint, type LinhaSlide } from "./BotaoPowerPoint";
 
 const MES = /^\d{4}-\d{2}$/;
 
@@ -70,6 +71,23 @@ export default async function FluxoSemanalPage({ searchParams }: { searchParams:
     </tr>
   );
 
+  // mesmas linhas do quadro, para o PowerPoint
+  const slide = (l: LinhaSemanal, estilo: LinhaSlide["estilo"]): LinhaSlide => ({
+    celulas: [l.rotulo, ...l.valores.map(num), num(l.total)],
+    estilo,
+  });
+  const linhasSlide: LinhaSlide[] = [
+    { celulas: ["Saldo inicial", ...q.saldoInicial.map(num), num(q.saldoInicial[0] ?? 0)], estilo: "saldo" },
+    slide(q.entradas, "entradas"),
+    ...q.linhasEntrada.map((l) => slide(l, "item")),
+    slide(q.despesas, "despesas"),
+    ...q.linhasDespesa.map((l) => slide(l, l.projetada ? "projetada" : "item")),
+    ...(q.movimentacoes ? [slide(q.movimentacoes, "item")] : []),
+    slide(q.resultado, "resultado"),
+    { celulas: ["Saldo final", ...q.saldoFinal.map(num), num(q.saldoFinal[n - 1] ?? 0)], estilo: "final" },
+  ];
+  const titulo = `Fluxo de caixa semanal | ${faixa(de, ate)} – PagSmile IP`;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -77,6 +95,13 @@ export default async function FluxoSemanalPage({ searchParams }: { searchParams:
           <label htmlFor="mes">Mês</label>
           <input id="mes" name="mes" type="month" min={mesMinimo} defaultValue={mes} className="rounded-md border border-slate-300 px-2 py-1" />
         </AutoSubmitForm>
+        <BotaoPowerPoint
+          titulo={titulo}
+          cabecalho={["Descrição", ...q.semanas.map((s, i) => `Semana ${i + 1}\n${faixa(s.de, s.ate)}`), `Total\n${faixa(de, ate)}`]}
+          linhas={linhasSlide}
+          rodape="Valores em R$. Inclui o realizado e o previsto ainda em aberto."
+          arquivo={`Fluxo_de_caixa_semanal_PagSmile_IP_${mes}.pptx`}
+        />
       </div>
 
       <div className="relative isolate overflow-hidden rounded-lg bg-white p-6 text-slate-900">
