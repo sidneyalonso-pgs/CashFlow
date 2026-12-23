@@ -79,7 +79,14 @@ export default async function FluxoSemanalPage({ searchParams }: { searchParams:
         </AutoSubmitForm>
       </div>
 
-      <div className="rounded-lg bg-white p-6 text-slate-900">
+      <div className="relative isolate overflow-hidden rounded-lg bg-white p-6 text-slate-900">
+        {/* timbre: símbolo da PagSmile em cinza, atrás do quadro */}
+        <img
+          src="/logos/pagsmile-ip-logo.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-16 top-1/2 -z-10 w-[420px] max-w-[60%] -translate-y-1/2 opacity-[0.07] grayscale [print-color-adjust:exact]"
+        />
         <div className="relative mb-6 flex min-h-[56px] items-center justify-center">
           <h1 className="px-16 text-center text-xl font-bold uppercase text-[#1f4e43]">
             Fluxo de caixa semanal | {faixa(de, ate)} – PagSmile IP
