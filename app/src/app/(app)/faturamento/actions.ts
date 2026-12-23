@@ -108,9 +108,36 @@ async function criarLancamentosFatura(
     }).select("id").single();
     if (payErr) return { revenueId, paymentId: null, error: `o repasse falhou: ${payErr.message}` };
     paymentId = pay?.id ?? null;
+    await abaterProjecaoRepasse(supabase, fatura.modelo, supplierName, Number(fatura.total_repasse), repasseDate);
   }
 
   return { revenueId, paymentId };
+}
+
+/**
+ * A fatura real substitui a saída projetada ("projecao_repasse:<grupo>") do mesmo período, para não contar duas vezes.
+ * Grupos semanais saem inteiros (janela de 3 dias); float e demais são um agregado mensal, abatido pelo valor real.
+ */
+async function abaterProjecaoRepasse(supabase: any, modelo: string, fornecedor: string, valor: number, data: string) {
+  const grupo = modelo === "saldos" ? "float"
+    : /orbiva/i.test(fornecedor) ? "orbiva"
+    : /vidi ?tech/i.test(fornecedor) ? "viditech"
+    : /victor hugo/i.test(fornecedor) ? "victorhugo"
+    : "demais";
+  const mensal = grupo === "float" || grupo === "demais";
+  const dia = new Date(data + "T12:00:00Z");
+  const mais = (n: number) => new Date(dia.getTime() + n * 86400000).toISOString().slice(0, 10);
+  const de = mensal ? data.slice(0, 7) + "-01" : mais(-3);
+  const ate = mensal ? new Date(Date.UTC(dia.getUTCFullYear(), dia.getUTCMonth() + 1, 0)).toISOString().slice(0, 10) : mais(3);
+  const { data: projecoes } = await supabase.from("payments").select("id, gross_amount")
+    .eq("notes", `projecao_repasse:${grupo}`).eq("status", "agendado").is("deleted_at", null)
+    .gte("due_date", de).lte("due_date", ate).order("due_date").limit(1);
+  const projecao = projecoes?.[0];
+  if (!projecao) return;
+  const resto = Math.round((Number(projecao.gross_amount) - valor) * 100) / 100;
+  await supabase.from("payments")
+    .update(mensal && resto > 0 ? { gross_amount: resto } : { deleted_at: new Date().toISOString() })
+    .eq("id", projecao.id);
 }
 
 export async function createBillingClient(data: {
