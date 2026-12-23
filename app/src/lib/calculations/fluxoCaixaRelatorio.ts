@@ -30,6 +30,8 @@ export type MovimentoFluxo = {
   tipo: string;
   descricao: string;
   contraparte: string;
+  categoria?: string; // categoria do lançamento
+  categoriaFornecedor?: string; // categoria do cadastro do fornecedor
   status: StatusMovimento;
   entrada: number;
   saida: number;
@@ -120,7 +122,7 @@ export async function carregaFluxoCaixa(
       supabase
         .from("payment_realizations")
         .select(
-          "id, amount, paid_at, payments!inner(description, paying_bank_account_id, deleted_at, status, suppliers(legal_name))"
+          "id, amount, paid_at, payments!inner(description, paying_bank_account_id, deleted_at, status, suppliers(legal_name, categories(name)), categories(name))"
         )
         .in("payments.paying_bank_account_id", ids)
         .is("payments.deleted_at", null)
@@ -132,7 +134,7 @@ export async function carregaFluxoCaixa(
     todas<any>((de, ate) =>
       supabase
         .from("revenue_realizations")
-        .select("id, amount, received_at, revenues!inner(description, receiving_bank_account_id, deleted_at, status)")
+        .select("id, amount, received_at, revenues!inner(description, receiving_bank_account_id, deleted_at, status, categories(name))")
         .in("revenues.receiving_bank_account_id", ids)
         .is("revenues.deleted_at", null)
         .eq("revenues.status", "recebida")
@@ -164,7 +166,7 @@ export async function carregaFluxoCaixa(
     todas<any>((de, ate) => {
       let q = supabase
         .from("payments")
-        .select("id, description, gross_amount, due_date, status, paying_bank_account_id, suppliers(legal_name), payment_realizations(amount)")
+        .select("id, description, gross_amount, due_date, status, paying_bank_account_id, suppliers(legal_name, categories(name)), categories(name), payment_realizations(amount)")
         .eq("company_id", companyId)
         .is("deleted_at", null)
         .not("status", "in", '("pago","cancelado")')
@@ -176,7 +178,7 @@ export async function carregaFluxoCaixa(
     todas<any>((de, ate) => {
       let q = supabase
         .from("revenues")
-        .select("id, description, weighted_amount, expected_date, status, receiving_bank_account_id")
+        .select("id, description, weighted_amount, expected_date, status, receiving_bank_account_id, categories(name)")
         .eq("company_id", companyId)
         .is("deleted_at", null)
         .not("status", "in", '("recebida","cancelada")')
@@ -202,6 +204,8 @@ export async function carregaFluxoCaixa(
       tipo: "Pagamento",
       descricao: p.description ?? "",
       contraparte: p.suppliers?.legal_name ?? "",
+      categoria: p.categories?.name ?? "",
+      categoriaFornecedor: p.suppliers?.categories?.name ?? "",
       entrada: 0,
       saida: Number(r.amount),
     });
@@ -216,6 +220,7 @@ export async function carregaFluxoCaixa(
       tipo: "Receita",
       descricao: v.description ?? "",
       contraparte: "",
+      categoria: v.categories?.name ?? "",
       entrada: Number(r.amount),
       saida: 0,
     });
@@ -277,6 +282,8 @@ export async function carregaFluxoCaixa(
       tipo: "Pagamento a pagar",
       descricao: p.description ?? "",
       contraparte: p.suppliers?.legal_name ?? "",
+      categoria: (p as any).categories?.name ?? "",
+      categoriaFornecedor: (p as any).suppliers?.categories?.name ?? "",
       status: statusProj(p.due_date),
       entrada: 0,
       saida: falta.toNumber(),
@@ -294,6 +301,7 @@ export async function carregaFluxoCaixa(
       tipo: "Receita a receber",
       descricao: v.description ?? "",
       contraparte: "",
+      categoria: (v as any).categories?.name ?? "",
       status: statusProj(v.expected_date),
       entrada: valor.toNumber(),
       saida: 0,
