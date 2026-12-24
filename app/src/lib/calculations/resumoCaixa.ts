@@ -155,7 +155,7 @@ export async function montaResumoCaixa(supabase: Cliente, companyId: string, hoj
     {
       titulo: "🏛️ SALDOS POR CONTA",
       // todas as contas, na data de hoje; a soma delas é o saldo administrativo
-      linhas: fluxo.contas.map((c) => [c.conta, brl(c.saldoFinal)] as Linha),
+      linhas: fluxo.contas.filter((c) => c.id || c.saldoFinal !== 0).map((c) => [c.conta, brl(c.saldoFinal)] as Linha),
     },
     {
       titulo: "📈 SALDOS",
