@@ -10,7 +10,7 @@ import { SessionDeleteButton } from "./SessionDeleteButton";
 import { companyLabel } from "@/lib/format";
 import { AutoMatchPanel, type ProposalView } from "./AutoMatchPanel";
 import { DailyBalancePanel, type DailyRow } from "./DailyBalancePanel";
-import { buildProposals, type MatchEntry } from "@/lib/reconciliation/autoMatch";
+import { buildProposals, entradasDeValorRepetido, type MatchEntry } from "@/lib/reconciliation/autoMatch";
 import { getAccountBalanceAsOf, getAccountDailyMovements } from "@/lib/calculations/accountBalance";
 
 /** "Categoria · Centro de custo" (o que existir) */
@@ -119,6 +119,7 @@ export default async function ReconciliationPage({
   let transferInflowCandidates: any[] = [];
   let openImport: any = null;
   let proposals: ProposalView[] = [];
+  let valorRepetido = new Set<string>();
   let dailyRows: DailyRow[] = [];
   let dailyLabel = "";
   let dailyPeriod = "";
@@ -196,7 +197,7 @@ export default async function ReconciliationPage({
       // Busca pagamentos por empresa (não por conta específica) pra não perder lançamentos sem paying_bank_account_id
       let paymentsQuery = supabase
         .from("payments")
-        .select("id, description, gross_amount, effective_payment_date, paying_bank_account_id, categories(name), cost_centers(name)")
+        .select("id, description, gross_amount, effective_payment_date, paying_bank_account_id, categories(name), cost_centers(name), suppliers(legal_name)")
         .eq("status", "pago")
         .is("deleted_at", null)
         .eq("reconciliation_status", "pendente")
@@ -251,6 +252,7 @@ export default async function ReconciliationPage({
         entityType: "payment" as const,
         entityId: p.id,
         label: p.description,
+        party: (p as any).suppliers?.legal_name ?? null,
         amount: Number(p.gross_amount),
         date: p.effective_payment_date,
         accountId: p.paying_bank_account_id ?? null,
@@ -339,6 +341,7 @@ export default async function ReconciliationPage({
           entityType: "transfer" as const,
           entityId: t.id,
           label,
+          party: t.counterpart_name ?? t.description,
           amount: Number(t.amount),
           date: t.transfer_date,
           accountId: bankAccountId,
@@ -361,6 +364,7 @@ export default async function ReconciliationPage({
         description: e.bank_description ?? "",
       }));
       const entryById = new Map<string, any>(entries.map((e: any) => [e.id, e]));
+      valorRepetido = entradasDeValorRepetido(matchEntries, candidatesFor);
       proposals = buildProposals(matchEntries, candidatesFor, bankAccountId).map((p) => {
         const rows = p.entryIds.map((id) => entryById.get(id)).filter(Boolean);
         return {
@@ -538,6 +542,7 @@ export default async function ReconciliationPage({
                           <ReconcileRow
                             key={entry.id}
                             entry={entry}
+                            manual={valorRepetido.has(entry.id)}
                             candidates={
                               entry.direction === "entrada"
                                 ? [...revenueCandidates, ...investmentRedemptionCandidates, ...transferInflowCandidates]

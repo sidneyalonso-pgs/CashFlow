@@ -17,9 +17,12 @@ export function ReconcileRow({
   entry,
   candidates,
   reconciled: initialReconciled,
+  manual = false,
 }: {
   entry: { id: string; entry_date: string; bank_description: string; amount: number; direction: string; bank_account_id?: string };
   candidates: Candidate[];
+  /** há outro movimento de mesmo valor de outra pessoa/fornecedor: nada vem pré-selecionado */
+  manual?: boolean;
   reconciled?: { key: string; label: string; amount: number; date: string; category?: string | null } | null;
 }) {
   const router = useRouter();
@@ -36,7 +39,7 @@ export function ReconcileRow({
   // Só pré-seleciona se confiança for alta ou média (não baixa)
   const topSuggestion = scored[0] ?? null;
   const topConfidence = topSuggestion ? confidenceLabel(topSuggestion.score) : null;
-  const shouldPreselect = topConfidence === "alta" || topConfidence === "média";
+  const shouldPreselect = !manual && (topConfidence === "alta" || topConfidence === "média");
 
   const [selected, setSelected] = useState(shouldPreselect ? (topSuggestion?.key ?? "") : "");
 
@@ -153,6 +156,7 @@ export function ReconcileRow({
                 </optgroup>
               )}
             </select>
+          {manual && <p className="mt-1 text-xs text-amber-700">Valor repetido entre favorecidos diferentes: escolha manualmente.</p>}
 
             {selectedConfidence && selectedConfidence !== "baixa" && (
               <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${CONFIDENCE_STYLES[selectedConfidence]}`}>

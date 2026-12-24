@@ -85,6 +85,32 @@ function findSubsets(items: { id: string; cents: number }[], target: number, max
   return solutions;
 }
 
+/** movimentos que se repetem por natureza e podem ser casados mesmo com valor igual */
+const REPETITIVO = /tarifa|taxa|rentab/i;
+
+const chaveNome = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+
+/**
+ * Linhas que só podem ser conciliadas à mão: há outro movimento de mesmo valor, em data próxima, de outra
+ * pessoa ou fornecedor — seja entre os lançamentos do Treasury, seja entre as próprias linhas do extrato.
+ * Valor e data não bastam para saber qual é qual.
+ */
+export function entradasDeValorRepetido(entries: MatchEntry[], candidatesFor: (entry: MatchEntry) => Candidate[]): Set<string> {
+  const manual = new Set<string>();
+  for (const entry of entries) {
+    const iguais = candidatesFor(entry).filter((c) => cents(c.amount) === cents(entry.amount) && daysBetween(entry.date, c.date) <= MAX_DAYS);
+    const linhas = entries.filter(
+      (e) => e.direction === entry.direction && cents(e.amount) === cents(entry.amount) && daysBetween(e.date, entry.date) <= MAX_DAYS
+    );
+    const repetitivo = linhas.every((e) => REPETITIVO.test(e.description)) || (iguais.length > 0 && iguais.every((c) => REPETITIVO.test(`${c.label} ${c.categoryName ?? ""}`)));
+    if (repetitivo) continue;
+    const quemNoTreasury = new Set(iguais.map((c) => chaveNome(c.party || c.label)));
+    const quemNoBanco = new Set(linhas.map((e) => chaveNome(e.description)));
+    if (quemNoTreasury.size > 1 || quemNoBanco.size > 1) manual.add(entry.id);
+  }
+  return manual;
+}
+
 /**
  * Propõe pares entre as linhas pendentes do extrato e os lançamentos do Treasury.
  *
@@ -103,6 +129,17 @@ export function buildProposals(
   candidatesFor: (entry: MatchEntry) => Candidate[],
   bankAccountId: string
 ): Proposal[] {
+  // valor repetido entre pessoas diferentes nunca vira sugestão, nem sozinho nem dentro de um grupo
+  const manual = entradasDeValorRepetido(entries, candidatesFor);
+  const bloqueados = new Set<string>();
+  for (const e of entries) {
+    if (!manual.has(e.id)) continue;
+    for (const c of candidatesFor(e)) if (cents(c.amount) === cents(e.amount) && daysBetween(e.date, c.date) <= MAX_DAYS) bloqueados.add(c.key);
+  }
+  const todos = candidatesFor;
+  candidatesFor = (e) => todos(e).filter((c) => !bloqueados.has(c.key));
+  entries = entries.filter((e) => !manual.has(e.id));
+
   const scoredByEntry = new Map<string, Scored[]>();
   // candidato → distâncias de data (dias) das linhas que o disputam (mesma conta)
   const claims = new Map<string, number[]>();

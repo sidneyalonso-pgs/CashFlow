@@ -155,7 +155,42 @@ function findHeaderRow(matrix: Cell[][]): number {
   return -1;
 }
 
-export function parseBankStatementMatrix(matrix: Cell[][]): ParsedStatement {
+/**
+ * Extrato da conta de pagamento (export com colunas em inglês: event_date, movement_direction, amount...).
+ * Vira a mesma matriz que os demais layouts; só age quando esse cabeçalho exato está presente.
+ */
+function adaptaExtratoContaPagamento(matrix: Cell[][]): Cell[][] {
+  const header = (matrix[0] ?? []).map(norm);
+  const col = (nome: string) => header.indexOf(nome);
+  const [data, sentido, valor] = [col("event_date"), col("movement_direction"), col("amount")];
+  if (data < 0 || sentido < 0 || valor < 0) return matrix;
+  const [nome, meio, id, status, hora] = [col("counterparty_name"), col("payment_rail"), col("transaction_id"), col("status"), col("event_time")];
+
+  const linhas = matrix
+    .slice(1)
+    .filter((l) => status < 0 || norm(l[status]) === "completed")
+    .sort((a, b) => String(a[hora] ?? "").localeCompare(String(b[hora] ?? "")));
+  // o banco repete o mesmo ID em movimentos diferentes; sem o sufixo o segundo seria descartado como duplicado
+  const vistos = new Map<string, number>();
+  return [
+    ["Data", "Descrição", "Valor", "ID transação"],
+    ...linhas.map((l) => {
+      const saida = directionSign(l[sentido]) === -1;
+      const base = String(l[id] ?? "").trim();
+      const n = (vistos.get(base) ?? 0) + 1;
+      vistos.set(base, n);
+      return [
+        l[data],
+        `${saida ? "Enviado para" : "Recebido de"} ${l[nome] ?? ""} (${l[meio] ?? ""})`,
+        (saida ? -1 : 1) * Math.abs(parseAmount(l[valor])),
+        base && n > 1 ? `${base}-${n}` : base,
+      ];
+    }),
+  ];
+}
+
+export function parseBankStatementMatrix(original: Cell[][]): ParsedStatement {
+  const matrix = adaptaExtratoContaPagamento(original);
   const rows: StatementRow[] = [];
   const warnings: string[] = [];
 

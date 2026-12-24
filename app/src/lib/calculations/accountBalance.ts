@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/supabase/server";
 import { todasLinhas } from "@/lib/supabase/paginar";
 import { sumMoney } from "./money";
 import { scopeAccounts, transferDirection } from "./transfers";

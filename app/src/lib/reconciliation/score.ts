@@ -2,6 +2,8 @@ export type Candidate = {
   key: string;
   entityType: "payment" | "revenue" | "investment_application" | "investment_redemption" | "transfer";
   entityId: string;
+  /** quem recebe ou paga (fornecedor, contraparte): separa lançamentos diferentes de mesmo valor */
+  party?: string | null;
   /** grupo de receitas que caíram juntas num crédito só (ex.: Central Piloto): conciliadas de uma vez */
   entityIds?: string[];
   label: string;
