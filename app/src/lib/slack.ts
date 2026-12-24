@@ -3,8 +3,8 @@
  * A URL vem da variável de ambiente SLACK_WEBHOOK_URL, lida aqui dentro — nunca vai para o código
  * nem para o log. Sem a variável, o aviso é ignorado e o fluxo segue normalmente.
  */
-export async function avisarSlack(texto: string): Promise<boolean> {
-  const url = process.env.SLACK_WEBHOOK_URL;
+export async function avisarSlack(texto: string, variavel = "SLACK_WEBHOOK_URL"): Promise<boolean> {
+  const url = process.env[variavel];
   if (!url) return false;
   try {
     const res = await fetch(url, {

@@ -67,6 +67,7 @@ export const NAV: NavGroup[] = [
           { id: "cash-flow-caixa", label: "Visão geral do caixa", href: "/cash-flow", keywords: ["fluxo de caixa", "saldo", "saldo administrativo"] },
           { id: "cash-flow-detalhado", label: "Cash Flow detalhado", href: "/cash-flow/detalhado", keywords: ["detalhe", "dia a dia"] },
           { id: "cash-flow-semanal", label: "Fluxo de caixa semanal", href: "/cash-flow/semanal", keywords: ["semana", "semanal", "resultado da semana"] },
+          { id: "cash-flow-resumo", label: "Resumo do dia", href: "/cash-flow/resumo", keywords: ["slack", "resumo", "aviso", "fechamento"] },
         ],
       },
       {
