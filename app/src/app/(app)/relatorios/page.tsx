@@ -60,15 +60,13 @@ export default async function ReportsPage() {
       <div className="bg-white rounded-ps shadow-ps-sm border border-ps-navy/5 p-5">
         <h3 className="font-semibold text-ps-ink mb-1">De-Para Contábil</h3>
         <p className="text-sm text-ps-muted mb-5">
-          Débito e crédito de cada pagamento e receita liquidados no mês, resolvidos a partir do
-          Plano de Contas vinculado a fornecedores, contas bancárias e categorias.
+          Pagamentos e receitas liquidados no mês, com data, empresa, descrição e valor.
         </p>
         <ExportDeParaButton companies={companies ?? []} />
       </div>
 
       <p className="text-xs text-ps-muted mt-4">
-        Considera apenas pagamentos pagos e receitas recebidas no mês selecionado. Lançamentos sem
-        conta contábil vinculada aparecem com o campo de débito ou crédito em branco.
+        Considera apenas pagamentos pagos e receitas recebidas no mês selecionado.
       </p>
     </div>
   );

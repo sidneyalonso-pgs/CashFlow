@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import { createClient } from "@/lib/supabase/server";
 import { todasLinhas } from "@/lib/supabase/paginar";
 import { PageHeader } from "@/components/PageHeader";
@@ -37,7 +38,7 @@ export default async function TransferenciasPage({
   let query = supabase
     .from("transfers")
     .select("id, tipo, description, amount, transfer_date, counterpart_name, company_id, to_company_id, from_account_id, to_account_id, companies!transfers_company_id_fkey(trade_name, legal_name), to_company:companies!transfers_to_company_id_fkey(trade_name, legal_name), from_account:bank_accounts!transfers_from_account_id_fkey(nickname, bank_name), to_account:bank_accounts!transfers_to_account_id_fkey(nickname, bank_name)")
-    .gte("transfer_date", monthStart)
+    .gte("transfer_date", desdeCorte(monthStart))
     .lte("transfer_date", monthEnd)
     .order("transfer_date", { ascending: false });
 
@@ -52,7 +53,7 @@ export default async function TransferenciasPage({
   const monthOptions = Array.from({ length: 12 }, (_, i) => ({
     value: `${refYear}-${String(i + 1).padStart(2, "0")}`,
     label: ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][i],
-  }));
+  })).filter((m) => m.value >= DATA_CORTE.slice(0, 7));
 
   const totalEnviado = (transfers ?? [])
     .filter((t: any) => t.tipo.includes("enviado") || t.tipo === "debito_bancario" || t.tipo === "transferencia_interna" || t.tipo === "reembolso")

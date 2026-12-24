@@ -1,5 +1,6 @@
 "use client";
 
+import { DATA_CORTE } from "@/lib/corte";
 import { csvBlob } from "@/lib/csv";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -15,7 +16,8 @@ function monthOptions() {
     const label = d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
     opts.push({ value, label: label.charAt(0).toUpperCase() + label.slice(1) });
   }
-  return opts;
+  // meses anteriores à data de corte não são oferecidos
+  return opts.filter((o) => o.value >= DATA_CORTE.slice(0, 7));
 }
 
 function monthBounds(value: string) {
@@ -24,8 +26,6 @@ function monthBounds(value: string) {
   const end = new Date(y, m, 0).toISOString().slice(0, 10);
   return { start, end };
 }
-
-type ChartAccountRef = { codigo: string; descricao: string } | null;
 
 export function ExportDeParaButton({
   companies,
@@ -47,7 +47,7 @@ export function ExportDeParaButton({
     let paymentsQuery = supabase
       .from("payments")
       .select(
-        "description, paid_amount, gross_amount, effective_payment_date, companies(legal_name, trade_name), chart_of_accounts:chart_account_id(codigo, descricao), bank_accounts:paying_bank_account_id(nickname, bank_name, chart_of_accounts(codigo, descricao))"
+        "description, paid_amount, gross_amount, effective_payment_date, companies(legal_name, trade_name)"
       )
       .eq("status", "pago")
       .is("deleted_at", null)
@@ -57,7 +57,7 @@ export function ExportDeParaButton({
     let revenuesQuery = supabase
       .from("revenues")
       .select(
-        "description, realized_amount, realized_date, companies(legal_name, trade_name), chart_of_accounts:chart_account_id(codigo, descricao), bank_accounts:receiving_bank_account_id(nickname, bank_name, chart_of_accounts(codigo, descricao))"
+        "description, realized_amount, realized_date, companies(legal_name, trade_name)"
       )
       .eq("status", "recebida")
       .is("deleted_at", null)
@@ -77,8 +77,6 @@ export function ExportDeParaButton({
       empresa: string;
       descricao: string;
       valor: number;
-      debito: ChartAccountRef;
-      credito: ChartAccountRef;
     };
 
     const rows: Row[] = [
@@ -88,8 +86,6 @@ export function ExportDeParaButton({
         empresa: companyLabel(p.companies),
         descricao: p.description ?? "",
         valor: Number(p.paid_amount ?? p.gross_amount),
-        debito: p.chart_of_accounts ?? null,
-        credito: p.bank_accounts?.chart_of_accounts ?? null,
       })),
       ...(revenues ?? []).map((r: any): Row => ({
         date: r.realized_date,
@@ -97,14 +93,10 @@ export function ExportDeParaButton({
         empresa: companyLabel(r.companies),
         descricao: r.description ?? "",
         valor: Number(r.realized_amount),
-        debito: r.bank_accounts?.chart_of_accounts ?? null,
-        credito: r.chart_of_accounts ?? null,
       })),
     ].sort((a, b) => a.date.localeCompare(b.date));
 
-    const accountLabel = (a: ChartAccountRef) => (a ? `${a.codigo} - ${a.descricao}` : "");
-
-    const header = ["Data", "Tipo", "Empresa", "Descrição", "Valor", "Débito", "Crédito"];
+    const header = ["Data", "Tipo", "Empresa", "Descrição", "Valor"];
 
     const csvLines = [
       header.join(";"),
@@ -115,8 +107,6 @@ export function ExportDeParaButton({
           r.empresa,
           r.descricao,
           formatNumberBR(r.valor),
-          accountLabel(r.debito),
-          accountLabel(r.credito),
         ]
           .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
           .join(";")

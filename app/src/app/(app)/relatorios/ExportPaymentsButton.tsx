@@ -1,5 +1,6 @@
 "use client";
 
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import { csvBlob } from "@/lib/csv";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -13,7 +14,7 @@ const COST_TYPE_LABELS: Record<string, string> = {
 
 function firstDayOfMonth() {
   const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  return desdeCorte(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10));
 }
 
 function lastDayOfMonth() {
@@ -41,6 +42,7 @@ export function ExportPaymentsButton({
     setCount(null);
     const supabase = createClient();
 
+    const de = desdeCorte(dateFrom);
     let query = supabase
       .from("payments")
       .select(
@@ -48,7 +50,7 @@ export function ExportPaymentsButton({
       )
       .is("deleted_at", null)
       .neq("status", "cancelado")
-      .or(`and(due_date.gte.${dateFrom},due_date.lte.${dateTo}),and(effective_payment_date.gte.${dateFrom},effective_payment_date.lte.${dateTo})`)
+      .or(`and(due_date.gte.${de},due_date.lte.${dateTo}),and(effective_payment_date.gte.${de},effective_payment_date.lte.${dateTo})`)
       .order("due_date");
 
     if (companyId) query = query.eq("company_id", companyId);
@@ -124,11 +126,11 @@ export function ExportPaymentsButton({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div>
           <label className="block text-xs text-ps-muted mb-1">De</label>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={selectCls + " w-full"} />
+          <input type="date" min={DATA_CORTE} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={selectCls + " w-full"} />
         </div>
         <div>
           <label className="block text-xs text-ps-muted mb-1">Até</label>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={selectCls + " w-full"} />
+          <input type="date" min={DATA_CORTE} value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={selectCls + " w-full"} />
         </div>
         <div>
           <label className="block text-xs text-ps-muted mb-1">Empresa</label>

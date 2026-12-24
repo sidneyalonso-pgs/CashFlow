@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -41,7 +42,7 @@ export default async function RelatorioFaturamentoPage({
   searchParams: { mes?: string; company_id?: string; modo?: string };
 }) {
   const supabase = createClient();
-  const mes = searchParams.mes ?? new Date().toISOString().slice(0, 7);
+  const mes = [searchParams.mes ?? new Date().toISOString().slice(0, 7), DATA_CORTE.slice(0, 7)].sort().pop()!;
   const modo = searchParams.modo === "competencia" ? "competencia" : "periodo";
   const [ano, mesNum] = mes.split("-").map(Number);
   const from = `${mes}-01`;
@@ -52,7 +53,8 @@ export default async function RelatorioFaturamentoPage({
   let invoicesQuery = supabase
     .from("billing_invoices")
     .select("id, client_id, company_id, competencia, modelo, status, total, total_faturado, total_repasse, revenue_id, data_pgto, data_vencimento, data_repasse, billing_clients(razao)")
-    .in("status", ["pago", "pendente"]);
+    .in("status", ["pago", "pendente"])
+    .or(`data_emissao.gte.${DATA_CORTE},data_emissao.is.null`);
 
   if (searchParams.company_id) invoicesQuery = invoicesQuery.eq("company_id", searchParams.company_id);
 
@@ -88,7 +90,7 @@ export default async function RelatorioFaturamentoPage({
       />
 
       <AutoSubmitForm className="flex flex-wrap gap-3 mb-6">
-        <input type="month" name="mes" defaultValue={mes} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white" />
+        <input type="month" name="mes" min={DATA_CORTE.slice(0, 7)} defaultValue={mes} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white" />
         <select name="company_id" defaultValue={searchParams.company_id ?? ""} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white">
           <option value="">Todas as empresas</option>
           {(companies ?? []).map((c: any) => (

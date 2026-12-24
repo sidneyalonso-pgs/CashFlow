@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -33,7 +34,7 @@ export default async function CentralPilotoPage({
   const hoje = hojeBR();
   const defaultFrom = hoje.slice(0, 8) + "01";
   const dataFim = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0)).toISOString().slice(0, 10);
-  const dateFrom = searchParams.date_from || defaultFrom;
+  const dateFrom = desdeCorte(searchParams.date_from || defaultFrom);
   const dateTo = searchParams.date_to || dataFim;
 
   const [{ data: bankAccounts }, { data: existingRows }, ultimas] = await Promise.all([
@@ -140,8 +141,8 @@ export default async function CentralPilotoPage({
       />
 
       <AutoSubmitForm className="flex flex-wrap gap-3 mb-6" dateBlurSubmit={false}>
-        <input type="date" name="date_from" defaultValue={dateFrom} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white" />
-        <input type="date" name="date_to" defaultValue={dateTo} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white" />
+        <input type="date" min={DATA_CORTE} name="date_from" defaultValue={dateFrom} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white" />
+        <input type="date" min={DATA_CORTE} name="date_to" defaultValue={dateTo} className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white" />
         <button className="text-sm text-ps-navy underline" type="submit">Filtrar</button>
       </AutoSubmitForm>
 

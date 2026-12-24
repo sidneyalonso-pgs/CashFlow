@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -25,6 +26,7 @@ export default async function FaturasPage({ searchParams }: { searchParams: { me
   const [{ data: invoices }, { data: clients }] = await Promise.all([
     supabase.from("billing_invoices")
       .select("id, competencia, status, total, total_faturado, total_repasse, data_emissao, data_pgto, data_vencimento, billing_clients(id, razao)")
+      .or(`data_emissao.gte.${DATA_CORTE},data_emissao.is.null`)
       .order("created_at", { ascending: false }),
     supabase.from("billing_clients").select("id, razao").eq("status", "ativo").order("razao"),
   ]);

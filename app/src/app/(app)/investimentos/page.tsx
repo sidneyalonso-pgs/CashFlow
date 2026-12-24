@@ -1,3 +1,4 @@
+import { DATA_CORTE, desdeCorte } from "@/lib/corte";
 import { companyLabel } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { todasLinhas } from "@/lib/supabase/paginar";
@@ -25,7 +26,7 @@ export default async function InvestmentsPage({
     .order("applied_date", { ascending: false });
   if (companyId) investmentsQuery = investmentsQuery.eq("company_id", companyId);
   if (bankAccountId) investmentsQuery = investmentsQuery.eq("bank_account_id", bankAccountId);
-  if (dateFrom) investmentsQuery = investmentsQuery.gte("applied_date", dateFrom);
+  investmentsQuery = investmentsQuery.gte("applied_date", desdeCorte(dateFrom));
   if (dateTo) investmentsQuery = investmentsQuery.lte("applied_date", dateTo);
 
   const [{ data: investments }, { data: companies }, { data: bankAccounts }] = await Promise.all([
@@ -39,7 +40,13 @@ export default async function InvestmentsPage({
 
   const totalAplicado = aplicacoes.reduce((s: number, i: any) => s + Number(i.applied_amount), 0);
   const totalResgatado = resgates.reduce((s: number, i: any) => s + Number(i.applied_amount), 0);
-  const posicao = totalAplicado - totalResgatado;
+  // o que veio antes da data de corte não é listado; entra só como um total, para a posição não mudar
+  let anterioresQuery = supabase.from("investments").select("tipo, applied_amount").lt("applied_date", DATA_CORTE);
+  if (companyId) anterioresQuery = anterioresQuery.eq("company_id", companyId);
+  if (bankAccountId) anterioresQuery = anterioresQuery.eq("bank_account_id", bankAccountId);
+  const { data: anteriores } = await todasLinhas(anterioresQuery);
+  const posicaoAnterior = (anteriores ?? []).reduce((s: number, i: any) => s + (i.tipo === "resgate" ? -1 : 1) * Number(i.applied_amount), 0);
+  const posicao = posicaoAnterior + totalAplicado - totalResgatado;
 
   const thCls = "text-left px-4 py-3 text-xs uppercase tracking-wide text-ps-muted whitespace-nowrap";
 
@@ -112,13 +119,13 @@ export default async function InvestmentsPage({
             ))}
           </select>
           <input
-            type="date"
+            type="date" min={DATA_CORTE}
             name="date_from"
             defaultValue={dateFrom ?? ""}
             className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"
           />
           <input
-            type="date"
+            type="date" min={DATA_CORTE}
             name="date_to"
             defaultValue={dateTo ?? ""}
             className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"

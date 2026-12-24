@@ -1,3 +1,4 @@
+import { desdeCorte } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -24,7 +25,7 @@ export default async function RelatorioDiarioPage({ searchParams }: { searchPara
     );
   }
 
-  const data = searchParams.data || new Date().toISOString().slice(0, 10);
+  const data = desdeCorte(searchParams.data || new Date().toISOString().slice(0, 10));
   const report = await getReportData(supabase, company.id, data);
 
   return (

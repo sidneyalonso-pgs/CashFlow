@@ -129,7 +129,7 @@ export default async function PaymentsPage({
   }
 
   // Data de corte: histórico anterior fica salvo mas não aparece; em aberto continua visível
-  query = query.or(`due_date.gte.${DATA_CORTE},effective_payment_date.gte.${DATA_CORTE},status.not.in.(pago,cancelado)`);
+  query = query.or(`due_date.gte.${DATA_CORTE},effective_payment_date.gte.${DATA_CORTE}`);
   if (searchParams.date_from) query = query.gte("due_date", searchParams.date_from);
   if (searchParams.date_to) query = query.lte("due_date", searchParams.date_to);
 

@@ -35,7 +35,7 @@ export default async function MovementsPage({
     .order("applied_date", { ascending: false });
 
   // Data de corte: histórico anterior fica salvo mas não aparece
-  payQuery = payQuery.or(`due_date.gte.${DATA_CORTE},effective_payment_date.gte.${DATA_CORTE},status.not.in.(pago,cancelado)`);
+  payQuery = payQuery.or(`due_date.gte.${DATA_CORTE},effective_payment_date.gte.${DATA_CORTE}`);
   invQuery = invQuery.gte("applied_date", DATA_CORTE);
 
   if (searchParams.company_id) {

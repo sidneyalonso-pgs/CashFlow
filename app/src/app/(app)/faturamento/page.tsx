@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -48,13 +49,15 @@ export default async function FaturamentoDashboard({ searchParams }: { searchPar
     supabase
       .from("billing_invoices")
       .select("id, competencia, status, modelo, total, total_faturado, total_repasse, data_emissao, billing_clients(razao)")
+      .or(`data_emissao.gte.${DATA_CORTE},data_emissao.is.null`)
       .order("created_at", { ascending: false })
       .limit(50),
     // totais do mês: todas as faturas da competência, sem o corte da lista acima
     supabase
       .from("billing_invoices")
       .select("id, competencia, status, modelo, total, total_faturado, total_repasse, data_emissao, billing_clients(razao)")
-      .eq("competencia", mesFiltro),
+      .eq("competencia", mesFiltro)
+      .or(`data_emissao.gte.${DATA_CORTE},data_emissao.is.null`),
     supabase.from("billing_clients").select("id").eq("status", "ativo"),
   ]);
 
@@ -102,7 +105,7 @@ export default async function FaturamentoDashboard({ searchParams }: { searchPar
       >
         <AutoSubmitForm className="flex gap-3 mb-4">
           <input
-            type="month"
+            type="month" min={DATA_CORTE.slice(0, 7)}
             name="mes"
             defaultValue={mesFiltro}
             className="rounded-ps-sm border border-ps-navy/15 px-3 py-2 text-sm bg-white"

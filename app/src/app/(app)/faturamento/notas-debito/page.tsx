@@ -1,3 +1,4 @@
+import { DATA_CORTE } from "@/lib/corte";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
@@ -48,6 +49,7 @@ export default async function NotasDebitoPage({
   const { data: notes } = await supabase
     .from("billing_debit_notes")
     .select("*")
+    .or(`data_emissao.gte.${DATA_CORTE},data_emissao.is.null`)
     .order("created_at", { ascending: false });
 
   let rows = notes ?? [];
