@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import * as XLSX from "xlsx";
+import XLSX from "xlsx-js-style";
 import { createClient } from "@/lib/supabase/client";
 import { montaDeParaExtrato } from "@/lib/reports/deParaExtrato";
+import { planilhaDePara } from "@/lib/reports/planilhaDePara";
 
 export function ExportDeParaButton({ bankAccountId }: { bankAccountId?: string }) {
   const [loading, setLoading] = useState(false);
@@ -18,18 +19,8 @@ export function ExportDeParaButton({ bankAccountId }: { bankAccountId?: string }
       const linhas = await montaDeParaExtrato(supabase, bankAccountId);
       const { data: conta } = await supabase.from("bank_accounts").select("nickname, bank_name").eq("id", bankAccountId).single();
 
-      const aba = XLSX.utils.aoa_to_sheet(linhas);
-      aba["!cols"] = [12, 55, 45, 18, 18, 45, 30].map((wch) => ({ wch }));
-      for (let r = 1; r < linhas.length; r++) {
-        for (const c of [3, 4]) {
-          const celula = aba[XLSX.utils.encode_cell({ r, c })];
-          if (celula && celula.t === "n") celula.z = "#,##0.00";
-        }
-      }
-      const pasta = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(pasta, aba, "De-Para");
       const nome = ((conta as any)?.nickname ?? (conta as any)?.bank_name ?? "conta").replace(/\s+/g, "_");
-      XLSX.writeFile(pasta, `De_Para_${nome}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.writeFile(planilhaDePara(linhas), `De_Para_${nome}_${new Date().toISOString().slice(0, 10)}.xlsx`);
     } catch (e: any) {
       setError(e.message);
     }

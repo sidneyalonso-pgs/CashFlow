@@ -2,7 +2,7 @@
 import { todasLinhas } from "@/lib/supabase/paginar";
 import { getAccountBalanceAsOf } from "@/lib/calculations/accountBalance";
 
-export const CABECALHO_DE_PARA = ["Data", "Descrição banco", "Descrição Treasury", "Valor", "Saldo", "Prestação de serviços", "Classificação"];
+export const CABECALHO_DE_PARA = ["Data", "Histórico do banco", "Favorecido / Pagador", "Valor", "Saldo", "Descrição", "Classificação"];
 
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const juntar = (itens: (string | null | undefined)[]) => Array.from(new Set(itens.filter(Boolean) as string[])).join(" + ");
@@ -64,7 +64,7 @@ export async function montaDeParaExtrato(supabase: any, bankAccountId: string): 
   // saldo do Treasury na véspera do primeiro movimento do extrato
   const vespera = new Date(Date.parse(linhas[0].entry_date) - 86_400_000).toISOString().slice(0, 10);
   let saldo = Math.round((await getAccountBalanceAsOf(supabase, bankAccountId, (conta as any).company_id, vespera)) * 100);
-  const saida: (string | number)[][] = [CABECALHO_DE_PARA, ["", "SALDO ANTERIOR", "", "", saldo / 100, "", ""]];
+  const saida: (string | number)[][] = [CABECALHO_DE_PARA, ["", "SALDO INICIAL", "", "", saldo / 100, "", ""]];
   for (const l of linhas) {
     const valor = Math.round(Number(l.amount) * 100) * (l.direction === "entrada" ? 1 : -1);
     saldo += valor;
@@ -79,5 +79,6 @@ export async function montaDeParaExtrato(supabase: any, bankAccountId: string): 
       juntar(d.map((x: any) => x[2])),
     ]);
   }
+  saida.push(["", "SALDO FINAL", "", "", saldo / 100, "", ""]);
   return saida;
 }
