@@ -21,7 +21,7 @@ async function porIds(supabase: any, tabela: string, colunas: string, ids: strin
 export async function montaDeParaExtrato(supabase: any, bankAccountId: string): Promise<(string | number)[][]> {
   const { data: conta, error: erroConta } = await supabase.from("bank_accounts").select("company_id").eq("id", bankAccountId).single();
   if (erroConta) throw new Error(erroConta.message);
-  const { data, error } = await todasLinhas<any>(
+  const { data, error } = await todasLinhas(
     supabase
       .from("bank_statement_entries")
       .select("id, entry_date, bank_description, amount, direction, bank_balance, created_at, reconciliations(entity_type, entity_id)")
