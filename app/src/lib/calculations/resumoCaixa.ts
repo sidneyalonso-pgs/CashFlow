@@ -153,6 +153,11 @@ export async function montaResumoCaixa(supabase: Cliente, companyId: string, hoj
     },
     { titulo: "🏦 VALIDAÇÃO EXTRATO x TREASURY", linhas: await validacoes(supabase, companyId, todas, hoje) },
     {
+      titulo: "🏛️ SALDOS POR CONTA",
+      // todas as contas, na data de hoje; a soma delas é o saldo administrativo
+      linhas: fluxo.contas.map((c) => [c.conta, brl(c.saldoFinal)] as Linha),
+    },
+    {
       titulo: "📈 SALDOS",
       linhas: [
         ["Disponível", brl(disponivel)],
